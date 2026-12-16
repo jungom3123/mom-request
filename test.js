@@ -30,6 +30,9 @@ const path = require('path');
   await s(0).getByText('담은 것 보기 (4개)').click();
   await s(2).locator('.row', { hasText: '참기름' }).getByText('급해요').click();
   await shot('3-confirm');
+  // 누르는 곳은 모두 높이 52px 이상 (design.md)
+  assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('button')]
+    .filter(b => b.offsetHeight && b.offsetHeight < 52).map(b => b.textContent)), []);
   await s(2).getByText('아들에게 부탁하기').click();
 
   const d = new Date(), today = `${d.getMonth() + 1}/${d.getDate()}`;
@@ -38,7 +41,7 @@ const path = require('path');
   assert.strictEqual(await page.evaluate(() => localStorage.cart), '[]');
 
   await s(0).getByText('식재료').click();
-  assert.strictEqual(await s(1).locator('.card', { hasText: '참기름' }).locator('.chip').innerText(), `최근 ${today}`);
+  assert.strictEqual(await s(1).locator('.card', { hasText: '참기름' }).locator('.chip.done').innerText(), `✓ ${today} 부탁함`);
   await s(1).getByText('들기름').click();
   await shot('2-items');
 
@@ -52,9 +55,11 @@ const path = require('path');
   page.once('dialog', d => d.accept());
   await cells.nth(2).locator('button').click();
   assert.strictEqual(await page.locator('#log tbody tr').count(), 0);
-  await page.locator('#log .back').click();
+  await shot('4b-log-empty');
+  assert.strictEqual(await page.locator('#logBody .empty').count(), 1); // 빈 화면 안내
+  await page.locator('#log .cta').click(); // 빈 화면의 다음 행동 버튼
   await s(0).getByText('식재료').click();
-  assert.strictEqual(await s(1).locator('.chip').count(), 0); // 내역을 지우면 날짜 칩도 사라짐
+  assert.strictEqual(await s(1).locator('.chip.done').count(), 0); // 내역을 지우면 날짜 칩도 사라짐
 
   // 공유 창을 그냥 닫으면 담은 것이 그대로
   await page.evaluate(() => { navigator.share = async () => { throw new DOMException('', 'AbortError'); }; });
