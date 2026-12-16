@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EE">
 <title>엄마의 부탁</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
 <style>
   :root {
     /* 간격은 이 세 값만 사용 */
@@ -81,6 +83,14 @@
   .cta.ghost { background: var(--card); color: var(--ink); border: 2px solid var(--line); }
   .cta:disabled { background: var(--line); color: var(--mute); }
 
+  .pill { padding: var(--s1) var(--s2); min-height: 48px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-weight: 700; }
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--mute); font-size: 14px; font-weight: 500; }
+  th, td { padding: var(--s2) var(--s1); border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 800; white-space: nowrap; }
+  td:last-child { padding: var(--s1); text-align: right; }
+
   #toast {
     position: fixed; left: var(--s2); right: var(--s2); bottom: var(--s3); padding: var(--s2);
     border-radius: 16px; background: var(--ink); color: #fff; text-align: center; font-weight: 700;
@@ -95,6 +105,12 @@
   <section class="screen"></section>
   <section class="screen"></section>
 </main>
+<dialog id="log" aria-labelledby="logTitle">
+  <header><button class="back" aria-label="닫기" onclick="this.closest('dialog').close()">←</button></header>
+  <h1 id="logTitle">지난 부탁</h1>
+  <p class="sub">언제 무엇을 부탁했는지 볼 수 있어요.</p>
+  <div id="logBody"></div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -108,11 +124,12 @@ const ETC = '기타';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let cart = load('cart', []);   // [{cat, name, urgent}]
-let hist = load('hist', {});   // {"분류|이름": 마지막 요청 시각}
-const save = () => { localStorage.setItem('cart', JSON.stringify(cart)); localStorage.setItem('hist', JSON.stringify(hist)); };
+let log = load('log', []);     // [{at, items:[{cat,name}]}] 최신이 맨 앞
+const save = () => { localStorage.setItem('cart', JSON.stringify(cart)); localStorage.setItem('log', JSON.stringify(log)); };
 
 const md = d => { d = new Date(d); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const find = (cat, name) => cart.findIndex(c => c.cat === cat && c.name === name);
+const lastAsked = (cat, name) => log.find(e => e.items.some(i => i.cat === cat && i.name === name))?.at;
 const count = cat => cart.filter(c => c.cat === cat).length;
 
 function h(tag, props = {}, ...kids) {
@@ -157,8 +174,7 @@ async function send() {
       alert('메시지를 복사했어요. 카카오톡에 붙여넣어 주세요.');
     }
   } catch { return; } // 공유 창을 그냥 닫으면 기록하지 않고 담은 것도 그대로 둠
-  const now = new Date().toISOString();
-  cart.forEach(c => hist[c.cat + '|' + c.name] = now);
+  log.unshift({ at: new Date().toISOString(), items: cart.map(({ cat, name }) => ({ cat, name })) });
   cart = []; save(); go(0);
   toast('부탁을 보냈어요 👍');
 }
@@ -169,7 +185,8 @@ const screens = [...document.querySelectorAll('.screen')];
 function shell(i, title, sub, body, buttons) {
   screens[i].replaceChildren(
     h('header', {},
-      i > 0 ? h('button', { className: 'back', ariaLabel: '뒤로', onclick: () => history.back() }, '←') : null,
+      i > 0 ? h('button', { className: 'back', ariaLabel: '뒤로', onclick: () => history.back() }, '←')
+        : h('button', { className: 'pill', onclick: openLog }, '🕘 지난 부탁'),
       h('div', { className: 'dots', ariaHidden: 'true' }, [0, 1, 2].map(n => h('i', { className: n === i ? 'on' : '' })))),
     h('h1', {}, title), h('p', { className: 'sub' }, sub),
     h('div', { className: 'body' }, body),
@@ -177,11 +194,26 @@ function shell(i, title, sub, body, buttons) {
 }
 
 function itemCard(cat, name) {
-  const last = hist[cat + '|' + name];
+  const last = lastAsked(cat, name);
   const b = h('button', { className: 'card', ariaPressed: String(find(cat, name) >= 0), onclick: () => toggle(cat, name) },
     name, last ? h('span', { className: 'chip' }, `최근 ${md(last)}`) : null);
   b.dataset.k = cat + '|' + name;
   return b;
+}
+
+function openLog() { renderLog(); document.getElementById('log').showModal(); }
+function renderLog() {
+  document.getElementById('logBody').replaceChildren(log.length
+    ? h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, '날짜'), h('th', {}, '부탁한 것'), h('th', {}, h('span', { ariaLabel: '지우기' })))),
+        h('tbody', {}, log.map(e => h('tr', {},
+          h('td', {}, md(e.at)),
+          h('td', {}, e.items.map(i => i.name).join(', ')),
+          h('td', {}, h('button', { className: 'del', ariaLabel: `${md(e.at)} 내역 지우기`, onclick: () => {
+            if (!confirm(`${md(e.at)} 내역을 지울까요?`)) return;
+            log.splice(log.indexOf(e), 1); save(); renderLog(); render();
+          } }, '🗑'))))))
+    : h('p', { className: 'empty' }, '아직 부탁한 내역이 없어요.'));
 }
 
 function render() {

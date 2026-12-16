@@ -42,6 +42,20 @@ const path = require('path');
   await s(1).getByText('들기름').click();
   await shot('2-items');
 
+  // 지난 부탁: 날짜 | 항목 | 지우기
+  await page.goBack();
+  await s(0).getByText('지난 부탁').click();
+  const cells = page.locator('#log tbody tr').first().locator('td');
+  assert.strictEqual(await cells.nth(0).innerText(), today);
+  assert.strictEqual(await cells.nth(1).innerText(), '참기름, 올리브 오일, 선크림, 건전지');
+  await shot('4-log');
+  page.once('dialog', d => d.accept());
+  await cells.nth(2).locator('button').click();
+  assert.strictEqual(await page.locator('#log tbody tr').count(), 0);
+  await page.locator('#log .back').click();
+  await s(0).getByText('식재료').click();
+  assert.strictEqual(await s(1).locator('.chip').count(), 0); // 내역을 지우면 날짜 칩도 사라짐
+
   // 공유 창을 그냥 닫으면 담은 것이 그대로
   await page.evaluate(() => { navigator.share = async () => { throw new DOMException('', 'AbortError'); }; });
   await s(1).getByText('다음').click();
