@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF8EE">
+<title>엄마의 부탁</title>
+<style>
+  :root {
+    /* 간격은 이 세 값만 사용 */
+    --s1: 8px; --s2: 16px; --s3: 32px;
+    --bg: #FFF8EE; --card: #FFFFFF; --ink: #2B2118; --mute: #8A7B6C;
+    --line: #EADFCF; --accent: #F2681D; --accent-soft: #FFE6D3; --danger: #D92D20;
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: clip; } /* clip: 입력칸 포커스 때 화면이 옆으로 밀리지 않게 */
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 18px/1.4 system-ui, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  #track { display: flex; width: 300vw; height: 100dvh; transition: transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { #track { transition: none; } }
+  .screen { width: 100vw; height: 100%; display: flex; flex-direction: column; padding: var(--s2); }
+
+  header { display: flex; align-items: center; gap: var(--s2); min-height: 48px; margin-bottom: var(--s3); }
+  .back { width: 48px; height: 48px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 22px; }
+  .dots { display: flex; gap: var(--s1); margin-left: auto; }
+  .dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--line); }
+  .dots i.on { width: 32px; background: var(--accent); }
+
+  h1 { font-size: 34px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+  .sub { color: var(--mute); margin-top: var(--s1); margin-bottom: var(--s3); }
+  .body { flex: 1; overflow-y: auto; padding-bottom: var(--s2); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+
+  .card {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1);
+    padding: var(--s2); min-height: 96px; border-radius: 20px; text-align: left;
+    background: var(--card); border: 2px solid var(--line); font-size: 20px; font-weight: 700;
+  }
+  .card.cat { min-height: 136px; font-size: 24px; }
+  .card.cat .ico { font-size: 40px; line-height: 1; }
+  .card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .card[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; top: var(--s1); right: var(--s1);
+    width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-size: 18px;
+  }
+  .chip {
+    display: inline-block; padding: 0 var(--s1); border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line); color: var(--mute); font-size: 14px; font-weight: 500;
+  }
+  .card[aria-pressed="true"] .chip { background: var(--card); }
+  .badge { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .add { display: flex; gap: var(--s1); margin-bottom: var(--s2); }
+  .add input {
+    flex: 1; min-width: 0; padding: var(--s2); border-radius: 16px;
+    border: 2px solid var(--line); background: var(--card); font-size: 20px;
+  }
+  .add input:focus-visible { outline: none; border-color: var(--ink); }
+  .add button { padding: var(--s2); border-radius: 16px; background: var(--ink); color: #fff; font-weight: 700; }
+
+  .row {
+    display: flex; align-items: center; gap: var(--s1); padding: var(--s2);
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: var(--s1);
+  }
+  .row b { flex: 1; font-size: 20px; min-width: 0; overflow-wrap: anywhere; }
+  .row small { display: block; color: var(--mute); font-size: 14px; font-weight: 500; }
+  .urgent { padding: var(--s1) var(--s2); min-height: 48px; border-radius: 999px; border: 2px solid var(--line); font-weight: 700; color: var(--mute); }
+  .urgent[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .del { width: 48px; height: 48px; border-radius: 50%; color: var(--mute); font-size: 20px; }
+  .empty { color: var(--mute); text-align: center; padding: var(--s3); }
+
+  footer { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); }
+  .cta { padding: var(--s2); min-height: 64px; border-radius: 20px; font-size: 22px; font-weight: 800; background: var(--accent); color: #fff; }
+  .cta.ghost { background: var(--card); color: var(--ink); border: 2px solid var(--line); }
+  .cta:disabled { background: var(--line); color: var(--mute); }
+
+  #toast {
+    position: fixed; left: var(--s2); right: var(--s2); bottom: var(--s3); padding: var(--s2);
+    border-radius: 16px; background: var(--ink); color: #fff; text-align: center; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main id="track">
+  <section class="screen"></section>
+  <section class="screen"></section>
+  <section class="screen"></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ───── 여기만 고치면 목록이 바뀝니다 ─────
+const CATALOG = [
+  { name: '식재료', icon: '🥬', items: ['올리브 오일', '꽃게 간장', '참기름', '들기름', '돼지고기', '소고기'] },
+  { name: '화장품', icon: '🧴', items: ['스킨', '로션', '앰플', '선크림', '폼클렌징', '바디로션', '샴푸', '바디워시'] },
+];
+// ─────────────────────────────────────
+const ETC = '기타';
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+let cart = load('cart', []);   // [{cat, name, urgent}]
+let hist = load('hist', {});   // {"분류|이름": 마지막 요청 시각}
+const save = () => { localStorage.setItem('cart', JSON.stringify(cart)); localStorage.setItem('hist', JSON.stringify(hist)); };
+
+const md = d => { d = new Date(d); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const find = (cat, name) => cart.findIndex(c => c.cat === cat && c.name === name);
+const count = cat => cart.filter(c => c.cat === cat).length;
+
+function h(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.flat().filter(k => k != null));
+  return e;
+}
+
+function buildMessage(items, now = new Date()) {
+  const lines = [`🛒 엄마가 부탁해요 (${md(now)})`];
+  const groups = [['🚨 급해요', items.filter(c => c.urgent)],
+    ...[...new Set(items.map(c => c.cat))].map(n => [n, items.filter(c => !c.urgent && c.cat === n)])];
+  for (const [title, g] of groups) if (g.length) lines.push('', title, ...g.map(c => `- ${c.name}`));
+  return lines.join('\n');
+}
+
+// ───── 화면 이동 (폰의 뒤로가기 버튼도 동작) ─────
+let st = { screen: 0, cat: null };
+history.replaceState(st, '');
+function go(screen, cat = st.cat) { st = { screen, cat }; history.pushState(st, ''); render(); }
+window.onpopstate = e => { st = e.state || { screen: 0, cat: null }; render(); };
+
+function toggle(cat, name) {
+  const i = find(cat, name);
+  i < 0 ? cart.push({ cat, name, urgent: false }) : cart.splice(i, 1);
+  save(); render();
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+async function send() {
+  const text = buildMessage(cart);
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else {
+      // shortcut: 공유 기능이 없는 브라우저에서는 복사만 함, 아이폰/PC 지원이 필요해지면 보강
+      await navigator.clipboard.writeText(text);
+      alert('메시지를 복사했어요. 카카오톡에 붙여넣어 주세요.');
+    }
+  } catch { return; } // 공유 창을 그냥 닫으면 기록하지 않고 담은 것도 그대로 둠
+  const now = new Date().toISOString();
+  cart.forEach(c => hist[c.cat + '|' + c.name] = now);
+  cart = []; save(); go(0);
+  toast('부탁을 보냈어요 👍');
+}
+
+// ───── 화면 그리기 ─────
+const screens = [...document.querySelectorAll('.screen')];
+
+function shell(i, title, sub, body, buttons) {
+  screens[i].replaceChildren(
+    h('header', {},
+      i > 0 ? h('button', { className: 'back', ariaLabel: '뒤로', onclick: () => history.back() }, '←') : null,
+      h('div', { className: 'dots', ariaHidden: 'true' }, [0, 1, 2].map(n => h('i', { className: n === i ? 'on' : '' })))),
+    h('h1', {}, title), h('p', { className: 'sub' }, sub),
+    h('div', { className: 'body' }, body),
+    h('footer', {}, buttons));
+}
+
+function itemCard(cat, name) {
+  const last = hist[cat + '|' + name];
+  const b = h('button', { className: 'card', ariaPressed: String(find(cat, name) >= 0), onclick: () => toggle(cat, name) },
+    name, last ? h('span', { className: 'chip' }, `최근 ${md(last)}`) : null);
+  b.dataset.k = cat + '|' + name;
+  return b;
+}
+
+function render() {
+  const focusKey = document.activeElement?.dataset?.k;
+  document.getElementById('track').style.transform = `translateX(${-st.screen * 100}vw)`;
+  screens.forEach((s, i) => s.inert = i !== st.screen);
+  const n = cart.length;
+
+  // 1. 대분류
+  shell(0, '무엇이 필요하세요?', '생각났을 때 바로 골라두세요.',
+    h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c =>
+      h('button', { className: 'card cat', onclick: () => go(1, c.name) },
+        h('span', { className: 'ico', ariaHidden: 'true' }, c.icon), c.name,
+        count(c.name) ? h('span', { className: 'chip badge' }, `${count(c.name)}개 담음`) : null))),
+    h('button', { className: 'cta', disabled: !n, onclick: () => go(2) }, n ? `담은 것 보기 (${n}개)` : '필요한 걸 골라주세요'));
+
+  // 2. 소분류
+  if (st.cat) {
+    const cat = CATALOG.find(c => c.name === st.cat);
+    let body;
+    if (cat) body = h('div', { className: 'grid' }, cat.items.map(name => itemCard(cat.name, name)));
+    else {
+      const input = h('input', { placeholder: '예: 건전지', ariaLabel: '필요한 것 입력', maxLength: 40, enterKeyHint: 'done' });
+      const add = e => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (name && find(ETC, name) < 0) { cart.push({ cat: ETC, name, urgent: false }); save(); }
+        render(); screens[1].querySelector('input').focus();
+      };
+      body = [h('form', { className: 'add', onsubmit: add }, input, h('button', {}, '담기')),
+        h('div', { className: 'grid' }, cart.filter(c => c.cat === ETC).map(c => itemCard(ETC, c.name)))];
+    }
+    shell(1, st.cat, cat ? '필요한 걸 모두 눌러주세요.' : '목록에 없는 건 직접 적어주세요.', body,
+      h('button', { className: 'cta', onclick: () => go(2) }, n ? `다음 (${n}개 담음)` : '다음'));
+  }
+
+  // 3. 확인
+  shell(2, '이렇게 부탁할게요', n ? '급한 건 "급해요"를 눌러주세요.' : '',
+    n ? cart.map(c => {
+      const u = h('button', { className: 'urgent', ariaPressed: String(c.urgent), onclick: () => { c.urgent = !c.urgent; save(); render(); } }, '급해요');
+      u.dataset.k = 'u|' + c.cat + '|' + c.name;
+      return h('div', { className: 'row' },
+        h('b', {}, c.name, h('small', {}, c.cat)), u,
+        h('button', { className: 'del', ariaLabel: `${c.name} 빼기`, onclick: () => toggle(c.cat, c.name) }, '✕'));
+    }) : h('p', { className: 'empty' }, '아직 담은 게 없어요.'),
+    [h('button', { className: 'cta ghost', onclick: () => go(0) }, '더 고르기'),
+     h('button', { className: 'cta', disabled: !n, onclick: send }, '아들에게 부탁하기')]);
+
+  if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus();
+}
+render();
+</script>
+</body>
+</html>
