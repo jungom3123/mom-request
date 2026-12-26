@@ -1,5 +1,6 @@
 // 실행: node tests/sync.test.js [번호...]  (연습용 시트. .practice-link 필요)
 const assert = require('assert');
+const { randomUUID } = require('crypto');
 const { chromium } = require('playwright');
 const { link, hook, newTab, dropTab, serve, appUrl } = require('./lib');
 
@@ -53,17 +54,18 @@ const loseResponse = (page) => page.route(APP, async (route) => {
 });
 // 조건에 맞는 첫 요청의 응답을 붙잡아 둔다
 async function hold(page, match = () => true) {
-  let release, held = false;
+  let release, body, held = false;
   const gate = new Promise((r) => { release = r; });
   await page.route(APP, async (route) => {
     if (held || !match(route.request().postDataJSON())) return route.continue();
     held = true;
     const response = await route.fetch();
+    body = await response.json();
     held = 'ready';
     await gate;
     await route.fulfill({ response });
   });
-  return { ready: () => until(() => held === 'ready', '응답 붙잡기'), release };
+  return { ready: () => until(() => held === 'ready', '응답 붙잡기'), release, body: () => body };
 }
 
 // 요청 수와 끝난 수. script.google.com이 첫 요청이고 리다이렉트 뒤 주소가 응답이다
@@ -211,11 +213,17 @@ const tests = [
   } },
 
   { name: '7. 늦게 온 읽기 응답이 방금 누른 것을 되돌리지 않는다', async fn({ tab, open }) {
-    const { page } = await open();
+    const { page, net } = await open();
     const id = await add(page);
     await until(async () => (await sync(page)).pending === 0, '저장');
+    // 붙잡을 응답에 옛 줄 목록이 실리게, 읽기를 멈춘 사이 시트를 바꾼다
+    await visibility(page, 'hidden');
+    await net.idle();
+    assert.ok((await hook('append', tab, { rows: [{ ID: randomUUID(), '부탁일시': new Date().toISOString(), '분류': '식재료', '물건': '들기름', '상태': '부탁함' }] })).ok);
     const read = await hold(page, (body) => !body.set.length && !body.add.length);
+    await visibility(page, 'visible');
     await read.ready();
+    assert.strictEqual(read.body().rows.find((r) => r.id === id).status, '부탁함', '붙잡은 응답에 옛 상태가 없다');
     const now = await page.evaluate((id) => {
       window.seen = [];
       Sync.onchange = () => seen.push(Sync.rows()[0]?.status);
@@ -449,6 +457,14 @@ const tests = [
     assert.strictEqual(await page.evaluate(() => changes), 1);
   } },
 
+  { name: '18. 응답 없는 요청은 30초에 끊고 다시 보낸다', async fn({ tab, open }) {
+    let seen = 0;
+    const { page } = await open({ before: (p) => p.route(APP, (route) => (seen++ ? route.continue() : undefined)) });
+    const id = await add(page);
+    await until(async () => !(await box(page, tab)).add.length, '보관함 비우기', 60000);
+    assert.deepStrictEqual((await sheet(tab)).map((r) => r.ID), [id]);
+  } },
+
   { name: '19. 열린 탭에서 새 초대 링크를 열면 그 링크로 연결된다', async fn({ tab, open }) {
     const follow = (page) => page.evaluate((hash) => { location.hash = hash; }, appUrl('', { tab }));
     const { page } = await open({ k: 'wrong-key' });
@@ -475,7 +491,7 @@ const tests = [
   const only = process.argv.slice(2);
   const number = (t) => t.name.split('.')[0];
   // 오래 걸리는 것부터 시작해 전체 시간을 줄인다
-  const slow = ['12', '5', '8', '7'];
+  const slow = ['12', '18', '5', '8', '7'];
   const rank = (t) => (slow.includes(number(t)) ? slow.indexOf(number(t)) : slow.length);
   const queue = tests.filter((t) => !only.length || only.includes(number(t))).sort((x, y) => rank(x) - rank(y));
   const started = Date.now();
