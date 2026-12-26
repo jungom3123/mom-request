@@ -36,7 +36,7 @@ const LONG = '아주긴이름의물건'.repeat(5);
 const SUGGESTED = [
   { cat: '화장품', name: '스킨', days: [82, 68, 54, 40, 26, 12] },
   { cat: '기타', name: '긴제안물건'.repeat(8), days: [40, 26, 12] },
-  { cat: '', name: '건전지', days: [40, 26, 12] }, // 시트에 분류 없이 손으로 적은 줄
+  { cat: '', name: '건전지 ', days: [40, 26, 12] }, // 시트에 손으로 적은 줄: 분류가 없고 이름 뒤에 빈칸
 ];
 const TOO_LONG = { cat: '기타', name: '넘는이름'.repeat(10) + '넘', days: [40, 26, 12] }; // 서버가 받지 않는 41자
 const OLD = { cat: '식재료', name: '꽃게 간장', days: [41, 27, 13] }; // 폰의 옛 기록에만 있다
@@ -175,7 +175,7 @@ const problems = (page) => page.evaluate(() => {
     assert.deepStrictEqual(sent.map((r) => [r['물건'], r['분류'], r['제안']]).sort(),
       [['건전지', '기타', 'TRUE'], ['선크림', '화장품', 'FALSE'], ['스킨', '화장품', 'TRUE']]);
     // 보낸 물건은 진행 중이라 제안에서 빠진다
-    assert.strictEqual(await card('스킨').count(), 0);
+    for (const name of ['스킨', '건전지']) assert.strictEqual(await card(name).count(), 0, '방금 부탁한 물건을 또 제안한다: ' + name);
     console.log('ok   90일 기록의 제안이 첫 화면에 뜨고, 제안 표시가 시트에 저장됨');
 
     assert.deepStrictEqual(errors, []);
