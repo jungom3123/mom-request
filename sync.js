@@ -63,7 +63,8 @@
   Sync.rows = rows;
   Object.defineProperty(Sync, 'pending', { get: () => load().add.length + box.set.length });
 
-  const signature = () => JSON.stringify([rows(), Sync.status, Sync.pending]);
+  // 날짜: 시트가 그대로여도 날이 바뀌면 제안과 "오늘 도착"이 달라진다
+  const signature = () => JSON.stringify([rows(), Sync.status, Sync.pending, new Date().toDateString()]);
   let last = signature();
   function notify() {
     const now = signature();

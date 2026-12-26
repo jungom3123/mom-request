@@ -440,6 +440,15 @@ const tests = [
     assert.deepStrictEqual((await sheet(tab)).map((r) => r.ID), [id]);
   } },
 
+  { name: '17. 시트가 그대로여도 날이 바뀌면 다시 그린다', async fn({ open }) {
+    const { page, net } = await open({ before: (p) => p.clock.install() });
+    await net.more(1);
+    await page.evaluate(() => { window.changes = 0; Sync.onchange = () => changes++; });
+    await page.clock.fastForward(24 * 3600e3);
+    await net.more(2);
+    assert.strictEqual(await page.evaluate(() => changes), 1);
+  } },
+
   { name: '19. 열린 탭에서 새 초대 링크를 열면 그 링크로 연결된다', async fn({ tab, open }) {
     const follow = (page) => page.evaluate((hash) => { location.hash = hash; }, appUrl('', { tab }));
     const { page } = await open({ k: 'wrong-key' });
