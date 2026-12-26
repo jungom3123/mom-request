@@ -72,7 +72,7 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin-bottom: var(--s1);
   }
   .row b { flex: 1; font-size: 20px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-  .row small { display: block; color: var(--mute); font-size: 16px; font-weight: 400; }
+  .row small, .card small { display: block; color: var(--mute); font-size: 16px; font-weight: 400; }
   .urgent, .step { padding: var(--s1) var(--s2); min-height: 52px; border-radius: 999px; border: 1px solid var(--mute); font-weight: 600; white-space: nowrap; }
   .urgent[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
   .del { width: 52px; height: 52px; border-radius: 50%; color: var(--mute); font-size: 20px; }
@@ -214,20 +214,31 @@ function shell(i, title, sub, body, buttons) {
 }
 
 function itemCard(cat, name) {
-  const last = lastAsked(cat, name);
   const b = h('button', { className: 'card', ariaPressed: String(find(cat, name) >= 0), onclick: () => toggle(cat, name) },
     name,
     find(cat, name) >= 0 ? h('span', { className: 'chip' }, '✓ 담음') : null,
-    last ? h('span', { className: 'chip done' }, `✓ ${md(last)} 부탁함`) : null);
+    dateChip(cat, name));
   b.dataset.k = cat + '|' + name;
   return b;
 }
 
 // 예외 안내 한 줄. 정상이면 아무것도 없다
 const notice = () => Sync.pending ? h('p', { className: 'notice', role: 'status' }, `연결되면 보낼게요 (${Sync.pending}개)`) : null;
-const statusChip = r => r.pending ? h('span', { className: 'chip' }, '아직 안 보냄')
-  : r.status === '도착함' ? h('span', { className: 'chip done' }, '✓ 도착함')
-  : h('span', { className: 'chip' }, r.status);
+// date를 주면 "12/26 주문함"처럼 앞에 붙인다. 시트에 적은 모르는 상태는 칩 없이 그대로
+function statusChip(r, date) {
+  const t = label => date ? `${date} ${label}` : label;
+  if (r.pending) return h('span', { className: 'chip' }, t('아직 안 보냄'));
+  if (r.status === '도착함') return h('span', { className: 'chip done' }, `✓ ${t('도착함')}`);
+  return STEPS.includes(r.status) ? h('span', { className: 'chip' }, t(r.status)) : h('small', {}, t(r.status));
+}
+
+// 물건 카드의 날짜 칩: 연결됐으면 가장 최근 기록의 상태를 따른다
+function dateChip(cat, name) {
+  const last = lastAsked(cat, name);
+  const r = rows().filter(x => x.cat === cat && x.name === name).sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (r && !(last > r.at)) return statusChip(r, md(r.at));
+  return last ? h('span', { className: 'chip done' }, `✓ ${md(last)} 부탁함`) : null;
+}
 
 function askRow(r, info, button) {
   return h('div', { className: 'row' },
@@ -259,19 +270,38 @@ function renderSon() {
 }
 
 function openLog() { renderLog(); document.getElementById('log').showModal(); }
+// 연결됐으면 같은 분에 함께 보낸 시트 줄을 한 묶음으로 만들어 폰의 옛 기록과 날짜순으로 섞는다
+function logEntries() {
+  if (!Sync.linked) return log;
+  const groups = new Map();
+  for (const r of rows()) {
+    const key = r.at.slice(0, 16);
+    if (!groups.has(key)) groups.set(key, { at: r.at, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  return [...groups.values(), ...log].sort((a, b) => b.at.localeCompare(a.at));
+}
 function renderLog() {
-  document.getElementById('logBody').replaceChildren(...[log.length
+  const entries = logEntries();
+  const close = () => document.getElementById('log').close();
+  document.getElementById('logBody').replaceChildren(...[entries.length
     ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, '날짜'), h('th', {}, '부탁한 것'), h('th', {}, h('span', { ariaLabel: '지우기' })))),
-        h('tbody', {}, log.map(e => h('tr', {},
-          h('td', {}, md(e.at)),
-          h('td', {}, e.items.map(i => i.name).join(', ')),
-          h('td', {}, h('button', { className: 'del', ariaLabel: `${md(e.at)} 내역 지우기`, onclick: () => {
+        h('tbody', {}, entries.map(e => {
+          const del = h('button', { className: 'del', ariaLabel: `${md(e.at)} 내역 지우기`, onclick: () => {
             if (!confirm(`${md(e.at)} 내역을 지울까요?`)) return;
-            log.splice(log.indexOf(e), 1); save(); renderLog(); render();
-          } }, '🗑'))))))
-    : [h('p', { className: 'empty' }, '아직 부탁한 내역이 없어요. 첫 부탁을 보내보세요 🙂'),
-       h('footer', {}, h('button', { className: 'cta', onclick: () => document.getElementById('log').close() }, '필요한 것 고르러 가기'))]].flat());
+            if (e.rows) Sync.set(e.rows.map(r => r.id), '지움'); // 시트의 줄은 남는다
+            else { log.splice(log.indexOf(e), 1); save(); }
+            renderLog(); render();
+          } }, '🗑');
+          del.dataset.k = 'd|' + e.at;
+          return h('tr', {},
+            h('td', {}, md(e.at)),
+            h('td', {}, e.rows ? e.rows.map(r => h('div', {}, r.name, ' ', statusChip(r))) : e.items.map(i => i.name).join(', ')),
+            h('td', {}, del));
+        })))
+    : [h('p', { className: 'empty' }, son ? '아직 부탁한 내역이 없어요 🙂' : '아직 부탁한 내역이 없어요. 첫 부탁을 보내보세요 🙂'),
+       h('footer', {}, h('button', { className: 'cta', onclick: close }, son ? '돌아가기' : '필요한 것 고르러 가기'))]].flat());
 }
 
 // fromSync: 상대의 변경으로 다시 그리는 것. 스크롤과 치던 글자를 그대로 둔다
