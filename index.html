@@ -13,7 +13,7 @@
   :root {
     --bg: #FFFFFF; --soft: #EEF2EF; --ink: #22302A; --mute: #55605A; --line: #D6DDD9;
     --accent: #27694F; --urgent: #B3261E;
-    --sky: #DCEAF7; --leaf: #DDEBCF; --rose: #F9DDE2; --butter: #FBEBB6;
+    --sky: #DCEAF7; --leaf: #DDEBCF; --rose: #F9DDE2; --butter: #FBEBB6; --lilac: #E8DFF5;
     --t-title: 28px; --t-cat: 24px; --t-item: 20px; --t-body: 18px; --t-note: 16px;
     --s1: 8px; --s2: 16px; --s3: 32px;
     --tap: 52px; --tap-big: 64px; --r: 4px; --page: 430px;
@@ -40,6 +40,7 @@
   .leaf { --tint: var(--leaf); }
   .rose { --tint: var(--rose); }
   .butter { --tint: var(--butter); }
+  .lilac { --tint: var(--lilac); }
   .top, .cat, .band { background: var(--tint); }
   .top { padding: var(--s2) var(--side); }
 
@@ -160,10 +161,15 @@
 <script src="sync.js"></script>
 <script>
 // ───── 여기만 고치면 목록이 바뀝니다 ─────
-// tint는 분류의 색: leaf(연두) rose(분홍) butter(노랑) sky(하늘)
+// tint는 분류의 색: leaf(연두) rose(분홍) butter(노랑) sky(하늘) lilac(연보라)
 const CATALOG = [
-  { name: '식재료', tint: 'leaf', items: ['올리브 오일', '꽃게 간장', '참기름', '들기름', '돼지고기', '소고기'] },
-  { name: '화장품', tint: 'rose', items: ['스킨', '로션', '앰플', '선크림', '폼클렌징', '바디로션', '샴푸', '바디워시'] },
+  { name: '식재료', tint: 'leaf', items: ['올리브 오일', '꽃게 간장', '참기름', '들기름', '돼지고기', '소고기',
+    '잡곡', '김', '고춧가루', '식초'] },
+  { name: '화장품', tint: 'rose', items: ['스킨', '로션', '앰플', '선크림', '폼클렌징', '바디로션', '샴푸', '바디워시',
+    '크림', '아이크림', '린스', '핸드크림', '클렌징 오일', '염색약'] },
+  { name: '생활용품', tint: 'sky', items: ['화장지', '키친타월', '물티슈', '세탁 세제', '섬유유연제', '주방 세제', '수세미', '고무장갑',
+    '쓰레기봉투', '치약', '칫솔'] },
+  { name: '건강', tint: 'lilac', items: ['유산균', '종합비타민', '칼슘', '홍삼', '파스', '마스크'] },
 ];
 // ─────────────────────────────────────
 const ETC = '기타';
