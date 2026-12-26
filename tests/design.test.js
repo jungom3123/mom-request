@@ -59,7 +59,7 @@ const log = [...OLD.days].reverse().map((n) => ({ at: ago(n), items: [{ cat: OLD
 
 // 보이는 버튼 52px 이상, 글자 16px 이상, 가로 넘침 없음
 const problems = (page) => page.evaluate(() => {
-  const root = document.querySelector('#log[open]') || document.querySelector('.screen:not([inert])');
+  const root = document.querySelector('dialog[open]') || document.querySelector('.screen:not([inert])');
   const out = [];
   const name = (e) => e.tagName.toLowerCase() + '.' + e.className + ' ' + (e.textContent || '').slice(0, 20);
   for (const e of [root, ...root.querySelectorAll('*')]) {
@@ -146,6 +146,10 @@ const problems = (page) => page.evaluate(() => {
     const asked = new Date(ago(2));
     assert.strictEqual(await s(mom, 0).locator('tbody', { hasText: '참기름' }).locator('.day').innerText(), `${asked.getMonth() + 1}/${asked.getDate()}`);
     await check(mom, 'mom-home', true);
+    await s(mom, 0).getByRole('button', { name: '사용법' }).click();
+    await mom.locator('#help[open]').waitFor();
+    await check(mom, 'mom-help', true);
+    await mom.locator('#help .back').click();
 
     // 누르면 담기고 다시 누르면 빠진다
     await card(OLD.name).click();
@@ -176,7 +180,7 @@ const problems = (page) => page.evaluate(() => {
     await s(no, 0).locator('.notice').waitFor({ timeout: 40000 });
     await check(no, 'denied');
     assert.deepStrictEqual(found, []);
-    console.log('ok   화면 여섯 개 × 폭 네 개: 버튼 52px, 글자 16px, 가로 넘침 없음');
+    console.log('ok   화면 일곱 개 × 폭 네 개: 버튼 52px, 글자 16px, 가로 넘침 없음');
 
     await card('건전지').click();
     await s(mom, 0).getByRole('button', { name: '담은 것 보기 (3개)' }).click();

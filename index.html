@@ -45,9 +45,9 @@
   .top { padding: var(--s2) var(--side); }
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s1); min-height: var(--tap); }
-  .back, .past, .del { min-width: var(--tap); min-height: var(--tap); font-weight: 600; white-space: nowrap; }
-  .past, .del { text-decoration: underline; text-underline-offset: 5px; }
-  .back { text-align: left; }
+  .back, .past, .how, .del { min-width: var(--tap); min-height: var(--tap); font-weight: 600; white-space: nowrap; }
+  .past, .how, .del { text-decoration: underline; text-underline-offset: 5px; }
+  .back, .how { text-align: left; }
   .back:focus-visible { outline-offset: 0; }
   .past, .del { text-align: right; }
   .del { color: var(--mute); font-weight: 400; }
@@ -62,7 +62,7 @@
   @media (max-height: 500px) { .screen { overflow-y: auto; } .body { flex: none; overflow: visible; } }
 
   /* 목록과 표: 줄 사이에 가는 선만. 상자를 두르지 않고, 색 면 바로 아래에는 긋지 않는다 */
-  .list, table, .add, .empty { width: var(--fit); margin-inline: auto; }
+  .list, table, .add, .empty, .steps { width: var(--fit); margin-inline: auto; }
   .list, table { border-top: var(--hair); }
   .top + * > :first-child { margin-top: var(--s2); }
   .top + * > .list:first-child, .top + * > table:first-child { margin-top: 0; border-top: 0; }
@@ -112,6 +112,10 @@
   .notice, .empty { text-wrap: balance; }
   .top + * > .notice { margin: 0 0 var(--s2); padding: var(--s2) var(--side); background: var(--butter); font-weight: 600; }
   .empty { color: var(--mute); padding: var(--s2) 0; }
+  .steps { padding: 0 0 0 var(--s3); font-size: var(--t-item); }
+  .steps li + li { margin-top: var(--s3); }
+  .steps li::marker { font-weight: 700; }
+  .steps p { margin-top: var(--s1); font-size: var(--t-body); }
 
   footer { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--side); }
   footer:empty { display: none; }
@@ -119,6 +123,7 @@
   .cta.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
 
   dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0 0 var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
+  #help[open] { display: flex; flex-direction: column; padding: 0; } /* .screen처럼 글만 굴리고 버튼은 아래에 둔다 */
   /* 날짜 | 물건 | 상태나 버튼 | 지우기. 이름이 남는 폭을 모두 가져가 상태가 늘 같은 자리에 온다 */
   table { border-collapse: collapse; }
   tbody { border-bottom: var(--hair); }
@@ -154,6 +159,31 @@
     <h1 id="logTitle" tabindex="-1" autofocus>지난 부탁</h1>
   </div>
   <div id="logBody"></div>
+</dialog>
+<!-- 버튼 이름을 따옮표로 그대로 옮긴다. 화면의 버튼 이름이나 순서를 바꾸면 여기도 고친다 -->
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="top">
+    <header><button class="back" onclick="this.closest('dialog').close()">← 뒤로</button></header>
+    <h1 id="helpTitle" tabindex="-1" autofocus>사용법</h1>
+  </div>
+  <div class="body">
+    <ol class="steps">
+      <li><b>첫 화면에서 분류를 누르세요.</b>
+        <p>참기름이 필요하면 "식재료", 샴푸가 필요하면 "화장품"을 누르면 돼요.</p></li>
+      <li><b>필요한 물건을 모두 누르세요.</b>
+        <p>누른 물건에는 체크 표시가 생겨요. 잘못 눌렀으면 한 번 더 누르세요.</p>
+        <p>찾는 물건이 없으면 첫 화면의 "기타"에 직접 적고 "담기"를 누르세요.</p></li>
+      <li><b>더 필요한 게 있으면 "뒤로"를 누르세요.</b>
+        <p>다른 분류에서 더 고를 수 있어요. 앞에서 고른 물건은 그대로 남아 있어요.</p></li>
+      <li><b>다 골랐으면 맨 아래 초록 버튼을 누르세요.</b>
+        <p>고른 물건이 모두 나와요. 급한 건 "급해요"를, 필요 없는 건 "빼기"를 누르세요.</p></li>
+      <li><b>"아들에게 부탁하기"를 누르고 카카오톡을 고르세요.</b>
+        <p>어디로 보낼지 묻는 창이 뜨면 거기서 카카오톡을 누르세요. 그 창을 그냥 닫아도 고른 물건은 사라지지 않아요.</p></li>
+      <li><b>카카오톡에서 아들을 찾아 보내세요.</b>
+        <p>부탁할 물건은 이미 다 적혀 있어요. 따로 쓰지 않아도 돼요.</p></li>
+    </ol>
+  </div>
+  <footer><button class="cta" onclick="this.closest('dialog').close()">고르러 가기</button></footer>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -257,10 +287,13 @@ const screens = [...document.querySelectorAll('.screen')];
 
 function shell(i, title, sub, body, buttons, tint = '') {
   const h1 = h('h1', {}, title);
+  const past = h('button', { className: 'past', onclick: openLog }, '지난 부탁');
+  const how = h('button', { className: 'how', onclick: openHelp }, '사용법');
+  how.dataset.k = 'how';
   screens[i].replaceChildren(
     h('div', { className: `top ${tint}` },
       i > 0 ? [h('header', {}, h('button', { className: 'back', onclick: () => history.back() }, '← 뒤로')), h1]
-        : h('header', {}, h1, h('button', { className: 'past', onclick: openLog }, '지난 부탁')),
+        : son ? h('header', {}, h1, past) : [h('header', {}, how, past), h1],
       sub && h('p', { className: 'sub' }, sub)),
     h('div', { className: 'body' }, body),
     h('footer', {}, buttons));
@@ -350,6 +383,12 @@ function renderSon() {
     asked.length ? check : null);
 }
 
+// 엄마 화면에만 있다. 다시 열면 첫 단계부터 보인다
+function openHelp() {
+  const help = document.getElementById('help');
+  help.showModal();
+  help.querySelector('.body').scrollTop = 0;
+}
 function openLog() { renderLog(); document.getElementById('log').showModal(); }
 // 연결됐으면 같은 분에 함께 보낸 시트 줄을 한 묶음으로 만들어 폰의 옛 기록과 날짜순으로 섞는다
 function logEntries() {

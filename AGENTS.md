@@ -68,6 +68,7 @@ mom-request/
 | 서버 코드 | `Code.gs`의 `VERSION`을 올리고 다시 배포. `server.test.js`가 `const VERSION = 숫자;` 줄을 읽어 배포된 번호와 비교한다 |
 | 오류 이름 `denied` | `Code.gs`, `sync.js`의 `send`, `index.html`의 `denied` |
 | 화면 동작 | `SPEC.md` §9와 `design.md` |
+| 엄마 화면의 버튼 이름, 고르고 보내는 순서 | `index.html`의 `#help`(사용법) |
 | 색, 글자 크기, 높이 토큰 | `index.html`의 `:root`와 `design.md`의 표. `design.test.js`가 둘을 비교한다 |
 
 ## ANTI-PATTERNS (THIS PROJECT)
