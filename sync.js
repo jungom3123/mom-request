@@ -130,6 +130,8 @@
       });
       const text = await response.text();
       try { res = JSON.parse(text) || {}; } catch {}
+      // 모양이 다른 응답을 그대로 쓰면 전송이 멈추거나 깨진 사본이 저장된다
+      if (res.ok && ![res.saved, res.dropped, res.same ? [] : res.rows].every(Array.isArray)) res = {};
       Sync.status = res.ok ? 'ok' : res.error === 'denied' ? 'denied' : 'error';
     } catch {
       Sync.status = 'offline';

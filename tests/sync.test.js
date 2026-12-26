@@ -430,6 +430,15 @@ const tests = [
     await page.goto(own.url + '/?from=link#d=abc');
     assert.strictEqual(await page.locator('.screen').count(), 3);
   } },
+
+  { name: '16. 모양이 다른 응답이 와도 멈추지 않는다', async fn({ tab, open }) {
+    const odd = [{ ok: true }, { ok: true, saved: [], dropped: [], rows: 'x' }];
+    const { page } = await open({ before: (p) => p.route(APP, (route) => (odd.length
+      ? route.fulfill({ json: odd.shift(), headers: { 'access-control-allow-origin': '*' } }) : route.continue())) });
+    const id = await add(page);
+    await until(async () => !(await box(page, tab)).add.length, '보관함 비우기');
+    assert.deepStrictEqual((await sheet(tab)).map((r) => r.ID), [id]);
+  } },
 ];
 
 (async () => {
