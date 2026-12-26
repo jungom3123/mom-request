@@ -250,6 +250,18 @@ async function touched(t) {
   assert.ok(after.rows.every((r) => r.cat === ''));
 }
 
+async function sorted_(t) {
+  const rows = ['다', '가', '나'].map((name) => line({ '물건': name }));
+  await call('append', t, { rows });
+  await call('sort', t, { head: '물건' });
+  const res = await ok({ t });
+  assert.deepStrictEqual(res.rows.map((r) => r.name), ['가', '나', '다'], '정렬 뒤 부탁이 사라졌다');
+  assert.strictEqual((await sheet(t)).head.length, 8, '머리글이 새로 생겼다');
+  // 고정을 풀면 머리글도 함께 정렬된다. 위 검사가 고정 덕분에 통과했다는 확인
+  await call('sort', t, { head: '물건', frozen: 0 });
+  assert.notStrictEqual((await sheet(t)).head[0], 'ID');
+}
+
 async function moved(t) {
   const rows = [line({ '물건': '가' }), line({ '물건': '나' }), line({ '물건': '다' })];
   await call('append', t, { rows });
@@ -407,7 +419,7 @@ async function big(t) {
   await run('왕복 시간', latency);
   await Promise.all([
     run('키 없으면 거절', denied), run('입력 검증', validation), run('상태 변경 표', setTable), run('수식 차단', formulas),
-    run('손댄 줄', touched), run('열 이동과 줄 뒤집기', moved), run('rev', revision), run('localhost 출처', localhost),
+    run('손댄 줄', touched), run('열 이동과 줄 뒤집기', moved), run('시트 정렬', sorted_), run('rev', revision), run('localhost 출처', localhost),
   ]);
   if (failures) {
     console.log(`실패 ${failures}건`);

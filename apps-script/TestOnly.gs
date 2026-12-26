@@ -51,6 +51,10 @@ function testHook_(req) {
           range.setValues(range.getValues().reverse().map((r) => r.map(cell_)));
         }
         return { ok: true };
+      case 'sort':
+        if ('frozen' in args) sheet.setFrozenRows(args.frozen);
+        sheet.sort(column(args.head));
+        return { ok: true };
       case 'moveColumn': {
         const from = column(args.head);
         // moveColumns의 목적지는 옮기기 전 기준이라 오른쪽으로 갈 때 하나를 더한다

@@ -2,7 +2,7 @@
  * 엄마의 부탁 웹 앱. 실제 스크립트에 들어가는 파일은 이것 하나다.
  * @OnlyCurrentDoc
  */
-const VERSION = 2;
+const VERSION = 3;
 const TAB = '부탁';
 const HEADS = ['ID', '부탁일시', '분류', '물건', '급해요', '제안', '상태', '도착일'];
 const STEPS = ['부탁함', '확인함', '주문함', '도착함'];
@@ -151,6 +151,7 @@ function create_(name) {
         .requireValueInList(STEPS.concat(GONE), true).setAllowInvalid(true).build());
     }
   });
+  sheet.setFrozenRows(1); // 고정하지 않으면 시트를 정렬할 때 머리글이 데이터 사이로 내려간다
   return sheet;
 }
 
