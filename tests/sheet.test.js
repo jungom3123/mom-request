@@ -52,6 +52,8 @@ async function until(check, what, ms = 60000) {
     const s = (page, i) => page.locator('.screen').nth(i);
     const row = (page, name) => s(page, 0).locator('.row', { hasText: name });
     const chip = (page, name, text) => row(page, name).getByText(text, { exact: true });
+    const asked = (name) => s(son, 0).locator('section', { has: son.getByRole('heading', { name: '새 부탁', exact: true }) })
+      .locator('.row', { hasText: name });
     await chip(mom, '참기름', '부탁함').waitFor({ timeout: 40000 });
 
     // 시트에서 고친 것이 15초 안에 보인다
@@ -102,7 +104,7 @@ async function until(check, what, ms = 60000) {
       { '물건': '건전지' },
     ] });
     await row(son, '샴푸').waitFor({ timeout: 40000 });
-    for (const name of ['로션', '건전지']) await chip(son, name, '부탁함').waitFor({ timeout: 20000 });
+    for (const name of ['로션', '건전지']) await asked(name).waitFor({ timeout: 20000 });
     const unknown = row(son, '샴푸').getByText('보류', { exact: true });
     await unknown.waitFor({ timeout: 5000 });
     assert.strictEqual(await unknown.evaluate((e) => e.classList.contains('chip')), false);
@@ -113,7 +115,7 @@ async function until(check, what, ms = 60000) {
     await s(mom, 1).getByText('소고기', { exact: true }).click();
     await s(mom, 1).getByRole('button', { name: /^다음/ }).click();
     await s(mom, 2).getByText('아들에게 부탁하기').click();
-    await chip(son, '소고기', '부탁함').waitFor({ timeout: 40000 });
+    await asked('소고기').waitFor({ timeout: 40000 });
     await s(son, 0).getByRole('button', { name: /^새 부탁 \d+개 확인$/ }).click();
     await chip(mom, '소고기', '확인함').waitFor({ timeout: 40000 });
 

@@ -31,6 +31,9 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     const mom = await open('mom'), son = await open('son');
     const s = (page, i) => page.locator('.screen').nth(i);
     const row = (page) => s(page, 0).locator('.row', { hasText: '참기름' });
+    // 아들 화면은 상태마다 묶음이 다르다
+    const inGroup = (title) => s(son, 0).locator('section', { has: son.getByRole('heading', { name: title, exact: true }) })
+      .locator('.row', { hasText: '참기름' });
     // 누르기 직전부터 상대 화면에 보일 때까지
     const step = async (what, press, seen) => {
       const from = Date.now();
@@ -46,9 +49,9 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     await s(mom, 1).getByText('참기름').click();
     await s(mom, 1).getByRole('button', { name: /^다음/ }).click();
 
-    await step('① 부탁 → 아들 화면에 부탁함',
+    await step('① 부탁 → 아들 화면의 새 부탁',
       () => s(mom, 2).getByText('아들에게 부탁하기').click(),
-      row(son).getByText('부탁함', { exact: true }));
+      inGroup('새 부탁'));
     // 연결된 뒤의 부탁은 폰의 옛 기록에 쓰지 않는다
     assert.strictEqual(await mom.evaluate(() => localStorage.log || '[]'), '[]');
     assert.strictEqual(await mom.evaluate(() => localStorage.cart), '[]');
@@ -56,7 +59,8 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     await step('② 확인 → 엄마 화면에 확인함',
       () => s(son, 0).getByRole('button', { name: '새 부탁 1개 확인' }).click(),
       row(mom).getByText('확인함', { exact: true }));
-    assert.ok(await s(son, 0).getByRole('button', { name: '새 부탁이 없어요' }).isDisabled());
+    assert.strictEqual(await inGroup('살 것').count(), 1);
+    assert.strictEqual(await s(son, 0).getByText('새 부탁').count(), 0);
 
     // 연달아 눌러도 같은 자리에 새로 생긴 "도착했어요"까지 눌리면 안 된다 (되돌리기가 없다)
     // 터치에서는 두 번째 누르기도 한 번 누르기로 올 수 있어 따로 한 번 더 누른다
@@ -66,11 +70,12 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
         await row(son).locator('.step').click();
       },
       row(mom).getByText('주문함', { exact: true }));
-    await row(son).getByRole('button', { name: '도착했어요' }).waitFor({ timeout: 1000 });
+    await inGroup('주문한 것').getByRole('button', { name: '도착했어요' }).waitFor({ timeout: 1000 });
 
     await step('④ 도착 → 엄마 화면에 ✓ 도착함',
       () => row(son).getByRole('button', { name: '도착했어요' }).click(),
       row(mom).getByText('✓ 도착함', { exact: true }));
+    assert.strictEqual(await inGroup('오늘 도착한 것').count(), 1);
     assert.strictEqual(await row(son).locator('button').count(), 0);
 
     const raw = await hook('raw', tab);
