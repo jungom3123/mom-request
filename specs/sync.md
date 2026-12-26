@@ -23,7 +23,7 @@
 ## `sync.js`에서 정할 것
 
 - **전체를 즉시 실행 함수로 감싸고 전역에는 `Sync` 하나만 낸다.** `index.html`과 같은 전역 공간이라 `load`, `save`, `log`, `cart`, `st`, `go` 같은 이름이 겹치면 페이지가 문법 오류로 멈춘다.
-- 링크가 없으면(`file://`의 `test.js` 포함) `Sync.linked = false`이고 **이벤트 등록, 타이머, 요청, `localStorage` 쓰기가 하나도 없다.** `rows()`는 `[]`, `pending`은 `0`, `add`와 `set`은 아무것도 하지 않는다.
+- 링크가 없으면(`file://`의 `test.js` 포함) `Sync.linked = false`이고 **이벤트 등록, 타이머, 요청, `localStorage` 쓰기가 하나도 없다.** (예외 하나: 열린 탭에서 초대 링크를 열었을 때 페이지를 새로 읽는 `hashchange`) `rows()`는 `[]`, `pending`은 `0`, `add`와 `set`은 아무것도 하지 않는다.
 - `localStorage` 읽기와 쓰기는 모두 `try`로 감싼다.
 - 링크(§4.4): `new URLSearchParams(location.hash.slice(1))`. `d`가 모양에 맞고 `k`가 있으면 쓰고 `link`에 저장, 아니면 저장된 `link`. 이름공간이 다른 사본과 보관함은 보이지 않을 뿐 지우지 않는다.
 
