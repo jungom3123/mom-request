@@ -52,9 +52,13 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
       row(mom).getByText('확인함', { exact: true }));
     assert.ok(await s(son, 0).getByRole('button', { name: '새 부탁이 없어요' }).isDisabled());
 
-    // 두 번 눌러도 같은 자리에 새로 생긴 "도착했어요"까지 눌리면 안 된다 (되돌리기가 없다)
+    // 연달아 눌러도 같은 자리에 새로 생긴 "도착했어요"까지 눌리면 안 된다 (되돌리기가 없다)
+    // 터치에서는 두 번째 누르기도 한 번 누르기로 올 수 있어 따로 한 번 더 누른다
     await step('③ 주문 → 엄마 화면에 주문함',
-      () => row(son).getByRole('button', { name: '주문했어요' }).dblclick(),
+      async () => {
+        await row(son).getByRole('button', { name: '주문했어요' }).dblclick();
+        await row(son).locator('.step').click();
+      },
       row(mom).getByText('주문함', { exact: true }));
     await row(son).getByRole('button', { name: '도착했어요' }).waitFor({ timeout: 1000 });
 

@@ -228,7 +228,7 @@ function itemCard(cat, name) {
   return b;
 }
 
-// 예외 안내 한 줄. 정상이면 아무것도 없다
+// 예외 안내 한 줄. 정상이면 아무것도 없다.
 const notice = () => {
   const text = denied() ? '초대 링크가 맞지 않아요. 링크를 다시 받아 주세요.'
     : Sync.pending ? `연결되면 보낼게요 (${Sync.pending}개)` : null;
@@ -257,6 +257,7 @@ function askRow(r, info, button) {
     button);
 }
 
+let stepped = {}; // 아들이 방금 상태를 바꾼 줄
 // 아들 첫 화면: 급한 것 먼저, 그다음 오래된 것 먼저, 오늘 도착한 것은 맨 아래
 function renderSon() {
   const list = rows().filter(current)
@@ -270,8 +271,12 @@ function renderSon() {
       let button = null;
       if (NEXT[r.status]) {
         const [status, label] = NEXT[r.status];
-        // detail > 1: 두 번 누르기가 같은 자리에 새로 생긴 다음 단계 버튼까지 누르지 않게
-        button = h('button', { className: 'step', onclick: e => e.detail > 1 || Sync.set([r.id], status) }, label);
+        // 연달아 눌러도 같은 자리에 새로 생긴 다음 단계 버튼까지 눌리지 않게 한다
+        button = h('button', { className: 'step', onclick: () => {
+          if (stepped.id === r.id && Date.now() - stepped.at < 1000) return;
+          stepped = { id: r.id, at: Date.now() };
+          Sync.set([r.id], status);
+        } }, label);
         button.dataset.k = 's|' + r.id;
       }
       return askRow(r, `${r.cat} · ${md(r.at)}`, button);
