@@ -20,6 +20,9 @@
     linked: false, role: 'mom', status: 'ok', pending: 0, rows: () => [], add() {}, set() {}, onchange: null, externalUrl,
   };
 
+  // 열린 탭에서 초대 링크를 열면 # 뒤만 바뀌고 페이지는 다시 읽히지 않는다
+  addEventListener('hashchange', () => { if (parse(location.hash)) location.reload(); });
+
   const fromUrl = parse(location.hash);
   const link = fromUrl || valid(read('link'));
   if (!link) return;

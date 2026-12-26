@@ -439,6 +439,27 @@ const tests = [
     await until(async () => !(await box(page, tab)).add.length, '보관함 비우기');
     assert.deepStrictEqual((await sheet(tab)).map((r) => r.ID), [id]);
   } },
+
+  { name: '19. 열린 탭에서 새 초대 링크를 열면 그 링크로 연결된다', async fn({ tab, open }) {
+    const follow = (page) => page.evaluate((hash) => { location.hash = hash; }, appUrl('', { tab }));
+    const { page } = await open({ k: 'wrong-key' });
+    await until(async () => (await sync(page)).status === 'denied', 'denied');
+    const id = await add(page);
+    await follow(page);
+    await until(async () => !(await box(page, tab)).add.length, '새 링크로 보내기');
+    assert.deepStrictEqual((await sheet(tab)).map((r) => r.ID), [id]);
+
+    const own = await browser.newContext();
+    try {
+      const alone = await own.newPage();
+      await alone.goto(server.url + '/_bare');
+      assert.strictEqual(await alone.evaluate(() => Sync.linked), false);
+      await follow(alone);
+      await until(() => alone.evaluate(() => Sync.linked), '링크 없던 탭의 연결');
+    } finally {
+      await own.close();
+    }
+  } },
 ];
 
 (async () => {
