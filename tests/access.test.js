@@ -83,6 +83,17 @@ function git(args) {
 
     // 4. 틀린 키: 앞서 받아 둔 사본이 남아 있어도 시트 내용이 하나도 보이지 않고 쓰기도 안 된다
     const before = JSON.stringify(await sheet());
+    // 거절 응답을 받기 전(인터넷이 끊긴 동안)에도 앞서 받아 둔 사본을 보이지 않는다
+    const mark = errors.length;
+    await context.setOffline(true);
+    page = await context.newPage();
+    await page.goto(appUrl(server.url + '/', { role: 'mom', tab, k: 'wrong-' + 'key'.repeat(12) }));
+    await s(page, 0).getByRole('button', { name: /식재료/ }).waitFor({ timeout: 5000 });
+    assert.strictEqual(await page.getByText(SECRET).count(), 0, '거절 응답 전에 시트 내용이 보인다');
+    await page.close();
+    await context.setOffline(false);
+    // 일부러 끊은 동안 브라우저가 찍는 불러오기 오류만 뺀다
+    errors.push(...errors.splice(mark).filter((e) => !e.startsWith('console: Failed to load resource')));
     for (const role of ['son', 'mom']) { // 아들 먼저: 엄마가 만드는 안 보낸 줄(시트 내용이 아님)이 섞이지 않게
       for (const [what, ctx] of [['처음 연 폰', await fresh()], ['사본이 있는 폰', context]]) {
         page = await open(ctx, appUrl(server.url + '/', { role, tab, k: 'wrong-' + 'key'.repeat(12) }));

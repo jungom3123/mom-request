@@ -30,7 +30,9 @@
 
   const space = link.t ? `${link.d}:${link.t}` : link.d;
   const ROWS = 'rows:' + space, OUTBOX = 'outbox:' + space;
-  let copy = read(ROWS) || { rows: [] };
+  // 다른 키로 받아 둔 사본은 쓰지 않는다
+  let copy = read(ROWS);
+  if (!copy || copy.k !== link.k) copy = { rows: [] };
   let box = { add: [], set: [] };
   let stored = true;
   // 같은 브라우저의 다른 창이 넣은 것을 덮어쓰지 않게 매번 다시 읽는다. 저장이 안 되는 곳에서는 메모리가 기준이다
@@ -149,7 +151,7 @@
       box = { add: left(box.add), set: left(box.set) };
       keep();
       if (res.rows) {
-        copy = { rev: res.rev, rows: res.rows };
+        copy = { k: link.k, rev: res.rev, rows: res.rows };
         write(ROWS, copy);
       }
     }
