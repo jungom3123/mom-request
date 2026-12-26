@@ -69,11 +69,11 @@ async function until(check, what, ms = 60000) {
 
     await reflect('앞으로 (주문함)', edit(oil, '상태', '주문함'), chip(mom, '참기름', '주문함'));
     await reflect('뒤로 (확인함)', edit(oil, '상태', '확인함'), chip(mom, '참기름', '확인함'));
-    await reflect('도착함', edit(oil, '상태', '도착함'), chip(mom, '참기름', '✓ 도착함'));
+    await reflect('도착함', edit(oil, '상태', '도착함'), chip(mom, '참기름', '도착함'));
     // 도착일이 어제면 첫 화면에서 빠지고, 되돌렸다가 다시 도착하면 새 도착일로 그날 다시 보인다
     await reflect('도착일을 어제로', edit(oil, '도착일', new Date(Date.now() - 864e5).toISOString()), row(mom, '참기름'), 'detached');
     await reflect('다시 주문함', edit(oil, '상태', '주문함'), chip(mom, '참기름', '주문함'));
-    await reflect('다시 도착함', edit(oil, '상태', '도착함'), chip(mom, '참기름', '✓ 도착함'));
+    await reflect('다시 도착함', edit(oil, '상태', '도착함'), chip(mom, '참기름', '도착함'));
     assert.strictEqual(md((await run('raw')).values[0][7]), md(new Date()), '새 도착일이 아니다');
 
     // 기타에 치던 글자는 상대의 변경이 와도 남는다
@@ -88,7 +88,7 @@ async function until(check, what, ms = 60000) {
     // 물건 카드의 날짜 칩은 가장 최근 기록의 상태를 따른다
     await s(mom, 0).getByRole('button', { name: /식재료/ }).click();
     const card = (name) => s(mom, 1).locator('.card', { hasText: name });
-    await card('참기름').getByText(`✓ ${md(at)} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
+    await card('참기름').getByText(`${md(at)} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
     await card('들기름').getByText(`${md(at)} 확인함`, { exact: true }).waitFor({ timeout: 5000 });
     await mom.goBack();
 
@@ -119,13 +119,13 @@ async function until(check, what, ms = 60000) {
     await s(son, 0).getByRole('button', { name: /^새 부탁 \d+개 확인$/ }).click();
     await chip(mom, '소고기', '확인함').waitFor({ timeout: 40000 });
 
-    // 지난 부탁: 같은 분의 묶음이 한 줄, 폰의 옛 기록은 날짜순으로 섞인다
+    // 지난 부탁: 같은 분에 보낸 것이 한 묶음, 폰의 옛 기록은 날짜순으로 섞인다
     const before = new Date(Date.now() - 30 * 864e5).toISOString();
     await mom.evaluate((at) => localStorage.setItem('log', JSON.stringify([{ at, items: [{ cat: '식재료', name: '꽃게 간장' }, { cat: '화장품', name: '앰플' }] }])), before);
     await mom.reload();
     await chip(mom, '소고기', '확인함').waitFor({ timeout: 40000 });
     await s(mom, 0).getByText('지난 부탁').click();
-    const lines = mom.locator('#log tbody tr');
+    const lines = mom.locator('#log tbody'); // 묶음 하나가 tbody 하나다
     await until(async () => (await lines.count()) >= 3, '묶음 셋');
     const old = lines.last().locator('td');
     assert.strictEqual(await old.nth(0).innerText(), md(before));

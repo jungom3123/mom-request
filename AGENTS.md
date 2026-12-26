@@ -29,7 +29,8 @@ mom-request/
 |---|---|---|
 | 고를 물건 바꾸기 | `index.html`의 `CATALOG` | 분류 이름이 시트 값이 된다 |
 | 아들 화면 묶음 | `index.html`의 `GROUPS`, `renderSon` | 묶음은 상태로 정해진다 |
-| 상태 표시와 색 | `index.html`의 `statusChip` | 색 규칙은 `design.md` |
+| 날짜, 물건, 상태의 표 | `index.html`의 `askTable` | 엄마 첫 화면, 아들 화면, 지난 부탁이 함께 쓴다 |
+| 상태 글자 | `index.html`의 `statusText` | 색 규칙은 `design.md` |
 | 전송, 재시도, 오프라인 | `sync.js` | 규칙은 SPEC §6 |
 | 제안 날짜 | `suggest.js` | 계산식은 SPEC §7 |
 | 서버 검증과 쓰기 | `apps-script/Code.gs` | 계약은 SPEC §5 |
@@ -67,12 +68,14 @@ mom-request/
 | 서버 코드 | `Code.gs`의 `VERSION`을 올리고 다시 배포. `server.test.js`가 `const VERSION = 숫자;` 줄을 읽어 배포된 번호와 비교한다 |
 | 오류 이름 `denied` | `Code.gs`, `sync.js`의 `send`, `index.html`의 `denied` |
 | 화면 동작 | `SPEC.md` §9와 `design.md` |
+| 색, 글자 크기, 높이 토큰 | `index.html`의 `:root`와 `design.md`의 표. `design.test.js`가 둘을 비교한다 |
 
 ## ANTI-PATTERNS (THIS PROJECT)
 
 - **비밀 값 커밋 금지.** 저장소는 공개이고 `main`에 푸시하면 루트 전체가 웹에 올라간다. 시트 ID, 배포 ID, 키, 이메일을 어떤 파일에도 쓰지 않는다. 초대 링크가 곧 열쇠다.
 - **`.practice-link`를 출력하지 않는다.** 연습용 키가 들어 있다.
 - **`test.js`를 고쳐 통과시키지 않는다.** 틀렸다고 보이면 멈추고 사용자에게 알린다.
+- **칩, 카드, 알약 버튼, 이모지 아이콘 금지.** 사용자가 AI 티가 난다고 싫어한다. 화면을 고치기 전에 `design.md`의 "쓰지 않는 것"을 본다.
 - **`innerHTML` 금지.** 시트 값은 누구나 적을 수 있는 글자다.
 - **"새 배포" 금지.** 주소가 바뀌어 가족의 링크가 끊긴다. 기존 배포에 새 버전을 지정한다.
 - **`TestOnly.gs`를 실제 시트에 넣지 않는다.** 연습용에만 넣는다.

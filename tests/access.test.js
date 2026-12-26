@@ -61,7 +61,7 @@ function git(args) {
     let page = await open(context, server.url + '/');
     await sleep(8000);
     assert.strictEqual(asked, 0, '링크 없이 요청을 보냈다');
-    assert.deepStrictEqual(await s(page, 0).evaluate((e) => [...e.querySelector('.body').children].map((c) => c.className)), ['grid']);
+    assert.deepStrictEqual(await s(page, 0).evaluate((e) => [...e.querySelector('.body').children].map((c) => c.className)), ['list']);
     assert.strictEqual(await s(page, 0).locator('h2, .notice').count(), 0);
     await context.close();
     console.log('ok   링크가 없으면 요청 0건, 새 요소 없음');

@@ -72,9 +72,9 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
       row(mom).getByText('주문함', { exact: true }));
     await inGroup('주문한 것').getByRole('button', { name: '도착했어요' }).waitFor({ timeout: 1000 });
 
-    await step('④ 도착 → 엄마 화면에 ✓ 도착함',
+    await step('④ 도착 → 엄마 화면에 도착함',
       () => row(son).getByRole('button', { name: '도착했어요' }).click(),
-      row(mom).getByText('✓ 도착함', { exact: true }));
+      row(mom).getByText('도착함', { exact: true }));
     assert.strictEqual(await inGroup('오늘 도착한 것').count(), 1);
     assert.strictEqual(await row(son).locator('button').count(), 0);
 

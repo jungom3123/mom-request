@@ -16,14 +16,18 @@ const WIDTHS = [320, 360, 390, 430];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
 
-// 지금 있는 색 값과 간격 값만 쓰는지 (새 값은 승인되지 않았다)
+// design.md에 적힌 토큰만 쓰는지 (새 값은 기준 문서부터 고친다)
 function checkCss() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, '');
-  const colors = ['#FBF7F2', '#FFFFFF', '#2B2521', '#6B5F57', '#E8DFD5', '#E8735A', '#C4513A', '#FBE4DD',
-    '#7A9E7E', '#35603B', '#E4EFE4', '#fff', '#EFE8DF', 'rgba(43, 37, 33, .08)'];
-  const added = (css.match(/#[0-9a-fA-F]{3,8}\b|(rgba?|hsla?)\([^)]*\)/g) || []).filter((c) => !colors.includes(c));
-  assert.deepStrictEqual(added, [], '새 색 값');
+  const [root] = css.match(/:root\s*\{[^}]*\}/);
+  const doc = fs.readFileSync(path.join(ROOT, 'design.md'), 'utf8').split('\n');
+  const tokens = [...root.matchAll(/(--[\w-]+)\s*:\s*(#\w+|\d+px)\s*;/g)];
+  assert.ok(tokens.length > 10);
+  assert.deepStrictEqual(tokens.filter(([, name, value]) => !doc.some((l) => l.startsWith(`| \`${name}\` | \`${value}\` |`))).map((m) => m[0]), [], 'design.md와 다른 토큰');
+  // :root 밖에서는 색, 글자 크기, 높이, 모서리를 숫자로 적지 않는다
+  const raw = css.replace(root, '').match(/#[0-9a-fA-F]{3,8}\b|(rgba?|hsla?)\([^)]*\)|(font-size|min-height|max-width|border-radius)\s*:\s*[\d.][^;}]*/g) || [];
+  assert.deepStrictEqual(raw, [], '토큰을 거치지 않은 값');
   const spacing = [...css.matchAll(/[;{\s]((?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)?)\s*:\s*([^;}]+)/g)];
   assert.ok(spacing.length > 10);
   const odd = spacing.filter((m) => !m[2].trim().split(/\s+/).every((v) => /^(0|auto|var\(--s[123]\))$/.test(v)));
@@ -68,12 +72,17 @@ const problems = (page) => page.evaluate(() => {
     if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push('화면 밖: ' + name(e));
     if (e.tagName !== 'INPUT' && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push('넘침: ' + name(e));
   }
+  // 표의 상태는 모든 줄에서 같은 자리에 온다
+  for (const t of root.querySelectorAll('table')) {
+    const ends = new Set([...t.querySelectorAll('.chip')].map((e) => Math.round(e.getBoundingClientRect().right)));
+    if (ends.size > 1) out.push('상태 자리가 줄마다 다름: ' + [...ends].join(', '));
+  }
   return out;
 });
 
 (async () => {
   checkCss();
-  console.log('ok   CSS에 새 색, 새 간격 값 없음');
+  console.log('ok   CSS의 토큰이 design.md와 같고, 토큰을 거치지 않은 값이 없음');
   const due = suggest([...history.map((r) => ({ cat: r['분류'], name: r['물건'], at: r['부탁일시'], arrived: r['도착일'], status: r['상태'] })),
     ...log.map((e) => ({ ...e.items[0], at: e.at }))], new Date()).map((x) => x.name);
   assert.deepStrictEqual(due.sort(), [...SUGGESTED, TOO_LONG, OLD].map((x) => x.name).sort(), '씨앗 기록이 제안을 만들지 않는다');
@@ -132,19 +141,22 @@ const problems = (page) => page.evaluate(() => {
     assert.strictEqual(await card(TOO_LONG.name).count(), 0, '보내면 버려질 물건을 제안했다');
     // 도착한 물건의 날짜는 부탁한 날이 아니라 도착한 날이다
     const day = new Date(ago(12));
-    await card('스킨').getByText(`✓ ${day.getMonth() + 1}/${day.getDate()} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
+    await card('스킨').getByText(`${day.getMonth() + 1}/${day.getDate()} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
+    // 부탁한 것에는 언제 부탁했는지가 보인다
+    const asked = new Date(ago(2));
+    assert.strictEqual(await s(mom, 0).locator('tbody', { hasText: '참기름' }).locator('.day').innerText(), `${asked.getMonth() + 1}/${asked.getDate()}`);
     await check(mom, 'mom-home', true);
 
     // 누르면 담기고 다시 누르면 빠진다
     await card(OLD.name).click();
-    await card(OLD.name).getByText('✓ 담음').waitFor({ timeout: 2000 });
+    await card(OLD.name).and(mom.locator('[aria-pressed="true"]')).waitFor({ timeout: 2000 });
     await s(mom, 0).getByRole('button', { name: '담은 것 보기 (1개)' }).waitFor({ timeout: 2000 });
     await card(OLD.name).click();
-    assert.strictEqual(await card(OLD.name).getByText('✓ 담음').count(), 0);
+    assert.strictEqual(await card(OLD.name).getAttribute('aria-pressed'), 'false');
 
     // 제안 말고 분류 화면에서 담아도 제안으로 보낸다
     await s(mom, 0).locator('.card.cat', { hasText: '화장품' }).click();
-    await s(mom, 1).locator('.card', { hasText: '스킨' }).click(); // 카드에 날짜 칩이 함께 있다
+    await s(mom, 1).locator('.card', { hasText: '스킨' }).click(); // 줄에 지난 날짜가 함께 있다
     await s(mom, 1).getByText('선크림', { exact: true }).click();
     await check(mom, 'mom-items');
     await s(mom, 1).getByRole('button', { name: /^다음/ }).click();
