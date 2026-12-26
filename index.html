@@ -257,7 +257,7 @@ function askRow(r, info, button) {
     button);
 }
 
-let stepped = {}; // 아들이 방금 상태를 바꾼 줄
+let stepped = 0; // 아들이 단계 버튼을 마지막으로 누른 때
 // 아들 첫 화면: 급한 것 먼저, 그다음 오래된 것 먼저, 오늘 도착한 것은 맨 아래
 function renderSon() {
   const list = rows().filter(current)
@@ -271,10 +271,11 @@ function renderSon() {
       let button = null;
       if (NEXT[r.status]) {
         const [status, label] = NEXT[r.status];
-        // 연달아 눌러도 같은 자리에 새로 생긴 다음 단계 버튼까지 눌리지 않게 한다
+        // 누르면 같은 자리에 다음 단계나 다른 물건의 버튼이 온다. 연달아 누른 것이 거기까지 눌리지 않게 한다
         button = h('button', { className: 'step', onclick: () => {
-          if (stepped.id === r.id && Date.now() - stepped.at < 1000) return;
-          stepped = { id: r.id, at: Date.now() };
+          const again = Date.now() - stepped < 700;
+          stepped = Date.now();
+          if (again) return;
           Sync.set([r.id], status);
         } }, label);
         button.dataset.k = 's|' + r.id;

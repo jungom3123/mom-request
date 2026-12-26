@@ -1,6 +1,7 @@
 // 실행: node tests/flow.test.js  (연습용 시트. 동시 쓰기를 하는 테스트와 함께 돌리지 않는다)
 // 조건 1: 부탁 → 확인 → 주문 → 도착이 두 폰에서 이어지고 각각 15초 안에 보인다
 const assert = require('assert');
+const { randomUUID } = require('crypto');
 const { chromium } = require('playwright');
 const { link, hook, newTab, dropTab, serve, appUrl } = require('./lib');
 
@@ -78,6 +79,16 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     assert.strictEqual(line['물건'], '참기름');
     assert.strictEqual(line['상태'], '도착함');
     assert.ok(line['도착일'], '도착일이 비었다');
+    // 두 번 눌러도 같은 자리로 올라온 다른 물건의 버튼까지 눌리면 안 된다
+    assert.ok((await hook('append', tab, { rows: ['돼지고기', '소고기'].map((name, i) => (
+      { ID: randomUUID(), '부탁일시': new Date(Date.now() - (2 - i) * 6e4).toISOString(), '분류': '식재료', '물건': name, '상태': '주문함' })) })).ok);
+    const other = (name) => s(son, 0).locator('.row', { hasText: name });
+    await other('소고기').waitFor({ timeout: 40000 });
+    await other('돼지고기').getByRole('button', { name: '도착했어요' }).dblclick();
+    await son.waitForFunction(() => Sync.pending === 0, null, { timeout: 40000 });
+    const both = await hook('raw', tab);
+    assert.deepStrictEqual(both.display.map((r) => ['물건', '상태'].map((h) => r[both.head.indexOf(h)])),
+      [['참기름', '도착함'], ['돼지고기', '도착함'], ['소고기', '주문함']]);
     // 연결이 정상이면 누를 때마다 "연결되면 보낼게요"가 떴다 사라지지 않는다
     for (const page of [mom, son]) assert.deepStrictEqual(await page.evaluate(() => window.notices), []);
     assert.deepStrictEqual(errors, []);
