@@ -246,7 +246,7 @@ function statusChip(r, date) {
 function dateChip(cat, name) {
   const last = lastAsked(cat, name);
   const r = rows().filter(x => x.cat === cat && x.name === name).sort((a, b) => b.at.localeCompare(a.at))[0];
-  if (r && !(last > r.at)) return statusChip(r, md(r.at));
+  if (r && !(last > r.at)) return statusChip(r, md(r.status === '도착함' ? r.arrived : r.at));
   return last ? h('span', { className: 'chip done' }, `✓ ${md(last)} 부탁함`) : null;
 }
 

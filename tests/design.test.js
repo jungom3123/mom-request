@@ -127,6 +127,9 @@ const problems = (page) => page.evaluate(() => {
     await s(mom, 0).getByRole('heading', { name: '살 때가 된 것' }).waitFor({ timeout: 5000 });
     const card = (name) => s(mom, 0).locator('.card', { hasText: name });
     for (const x of [...SUGGESTED, OLD]) await card(x.name).waitFor({ timeout: 5000 });
+    // 도착한 물건의 날짜는 부탁한 날이 아니라 도착한 날이다
+    const day = new Date(ago(12));
+    await card('스킨').getByText(`✓ ${day.getMonth() + 1}/${day.getDate()} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
     await check(mom, 'mom-home', true);
 
     // 누르면 담기고 다시 누르면 빠진다
