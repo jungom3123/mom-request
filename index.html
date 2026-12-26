@@ -80,6 +80,7 @@
   h2 { font-size: 20px; font-weight: 600; margin-bottom: var(--s1); }
   .body > * + h2, .body > .grid + .grid { margin-top: var(--s3); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .notice { padding: var(--s2); border-radius: 16px; background: var(--accent-soft); font-weight: 600; margin-bottom: var(--s2); }
   .empty { color: var(--mute); text-align: center; padding: var(--s3) var(--s2); }
 
   footer { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); }
@@ -222,7 +223,10 @@ function itemCard(cat, name) {
   return b;
 }
 
-const statusChip = r => r.status === '도착함' ? h('span', { className: 'chip done' }, '✓ 도착함')
+// 예외 안내 한 줄. 정상이면 아무것도 없다
+const notice = () => Sync.pending ? h('p', { className: 'notice', role: 'status' }, `연결되면 보낼게요 (${Sync.pending}개)`) : null;
+const statusChip = r => r.pending ? h('span', { className: 'chip' }, '아직 안 보냄')
+  : r.status === '도착함' ? h('span', { className: 'chip done' }, '✓ 도착함')
   : h('span', { className: 'chip' }, r.status);
 
 function askRow(r, info, button) {
@@ -241,7 +245,7 @@ function renderSon() {
     asked.length ? `새 부탁 ${asked.length}개 확인` : '새 부탁이 없어요');
   check.dataset.k = 'check';
   shell(0, '부탁받은 것', null,
-    list.length ? list.map(r => {
+    [notice(), ...(list.length ? list.map(r => {
       let button = null;
       if (NEXT[r.status]) {
         const [status, label] = NEXT[r.status];
@@ -250,7 +254,7 @@ function renderSon() {
         button.dataset.k = 's|' + r.id;
       }
       return askRow(r, `${r.cat} · ${md(r.at)}`, button);
-    }) : h('p', { className: 'empty' }, '지금은 부탁받은 게 없어요 🙂'),
+    }) : [h('p', { className: 'empty' }, '지금은 부탁받은 게 없어요 🙂')])],
     check);
 }
 
@@ -285,7 +289,7 @@ function render(fromSync) {
   else {
     const asked = rows().filter(current).sort((a, b) => arrivedLast(a, b) || b.at.localeCompare(a.at));
     shell(0, '무엇이 필요하세요?', '생각났을 때 바로 골라두세요.',
-      [h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c => {
+      [notice(), h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c => {
         const b = h('button', { className: 'card cat', onclick: () => go(1, c.name) },
           h('span', { className: 'ico', ariaHidden: 'true' }, c.icon), c.name,
           count(c.name) ? h('span', { className: 'chip' }, `${count(c.name)}개 담음`) : null);
@@ -336,6 +340,8 @@ function render(fromSync) {
 }
 Sync.onchange = () => render(true);
 render();
+// 인터넷 없이 열기. file://에서는 실패하고 조용히 넘어간다
+navigator.serviceWorker?.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
