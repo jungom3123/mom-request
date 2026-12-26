@@ -48,12 +48,13 @@
     display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1);
     padding: var(--s2); min-height: 96px; border-radius: 16px; text-align: left;
     background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 20px; font-weight: 600;
+    min-width: 0; overflow-wrap: anywhere; /* 띄어쓰기 없는 긴 이름이 카드를 넓히지 않게 */
   }
   .card.cat { min-height: 136px; font-size: 24px; font-weight: 700; }
   .card.cat .ico { font-size: 40px; line-height: 1; }
   .card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
   .chip {
-    display: inline-block; padding: 0 var(--s1); border-radius: 999px; font-size: 16px; font-weight: 600;
+    display: inline-block; padding: 0 var(--s1); border-radius: 16px; font-size: 16px; font-weight: 600;
     background: var(--accent-strong); color: #fff; border: 1px solid var(--accent-strong);
   }
   .chip.done { background: var(--done-soft); color: var(--done-strong); border-color: var(--done); }
@@ -72,7 +73,7 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin-bottom: var(--s1);
   }
   .row b { flex: 1; font-size: 20px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-  .row small, .card small { display: block; color: var(--mute); font-size: 16px; font-weight: 400; }
+  .row small, .card small, td small { display: block; color: var(--mute); font-size: 16px; font-weight: 400; }
   .urgent, .step { padding: var(--s1) var(--s2); min-height: 52px; border-radius: 999px; border: 1px solid var(--mute); font-weight: 600; white-space: nowrap; }
   .urgent[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
   .del { width: 52px; height: 52px; border-radius: 50%; color: var(--mute); font-size: 20px; }
@@ -91,7 +92,7 @@
   dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
   table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 16px; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
   th { text-align: left; color: var(--mute); font-size: 16px; font-weight: 400; }
-  th, td { padding: var(--s2) var(--s1); border-bottom: 1px solid var(--line); vertical-align: top; }
+  th, td { padding: var(--s2) var(--s1); border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
   th:first-child, td:first-child { padding-left: var(--s2); font-weight: 700; white-space: nowrap; }
   th:first-child { font-weight: 400; }
   tbody tr:last-child td { border-bottom: 0; }
@@ -150,6 +151,9 @@ const rows = () => denied() ? Sync.rows().filter(r => r.pending) : Sync.rows();
 // 도착한 줄은 도착한 그날(폰의 현지 날짜)까지만 첫 화면에 남긴다
 const current = r => r.status !== '도착함' || new Date(r.arrived).toDateString() === new Date().toDateString();
 const arrivedLast = (a, b) => (a.status === '도착함') - (b.status === '도착함');
+// 살 때가 된 물건. 연결됐을 때만, 시트 줄과 폰의 옛 기록을 함께 넣어 계산한다
+const due = () => Sync.linked
+  ? suggest([...rows(), ...log.flatMap(e => e.items.map(i => ({ ...i, at: e.at })))], new Date()) : [];
 
 function h(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -193,9 +197,9 @@ async function send() {
       alert('메시지를 복사했어요. 카카오톡에 붙여넣어 주세요.');
     }
   } catch { return; } // 공유 창을 그냥 닫으면 기록하지 않고 담은 것도 그대로 둠
-  const items = cart;
+  const items = cart, soon = due(); // 담은 화면과 상관없이 지금 제안 중인 물건은 sug
   cart = [];
-  if (Sync.linked) Sync.add(items.map(c => ({ ...c, sug: false })));
+  if (Sync.linked) Sync.add(items.map(c => ({ ...c, sug: soon.some(x => x.cat === c.cat && x.name === c.name) })));
   else log.unshift({ at: new Date().toISOString(), items: items.map(({ cat, name }) => ({ cat, name })) });
   save(); go(0);
   toast('부탁을 보냈어요 👍');
@@ -210,7 +214,7 @@ function shell(i, title, sub, body, buttons) {
       i > 0 ? h('button', { className: 'back', ariaLabel: '뒤로', onclick: () => history.back() }, '←')
         : h('button', { className: 'pill', onclick: openLog }, '🕘 지난 부탁'),
       h('div', { className: 'dots', ariaHidden: 'true' }, [0, 1, 2].map(n => h('i', { className: n === i ? 'on' : '' })))),
-    h('h1', {}, title), sub ? h('p', { className: 'sub' }, sub) : null,
+    h('h1', {}, title), ...(sub ? [h('p', { className: 'sub' }, sub)] : []), // replaceChildren은 null을 글자로 넣는다
     h('div', { className: 'body' }, body),
     h('footer', {}, buttons));
 }
@@ -324,8 +328,13 @@ function render(fromSync) {
   if (son) renderSon();
   else {
     const asked = rows().filter(current).sort((a, b) => arrivedLast(a, b) || b.at.localeCompare(a.at));
+    const soon = due().map(x => {
+      const b = itemCard(x.cat, x.name);
+      b.dataset.k = 'g|' + x.cat + '|' + x.name; // 물건 화면의 같은 카드와 초점이 섞이지 않게
+      return b;
+    });
     shell(0, '무엇이 필요하세요?', '생각났을 때 바로 골라두세요.',
-      [notice(), h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c => {
+      [notice(), ...(soon.length ? [h('h2', {}, '살 때가 된 것'), h('div', { className: 'grid' }, soon)] : []), h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c => {
         const b = h('button', { className: 'card cat', onclick: () => go(1, c.name) },
           h('span', { className: 'ico', ariaHidden: 'true' }, c.icon), c.name,
           count(c.name) ? h('span', { className: 'chip' }, `${count(c.name)}개 담음`) : null);
@@ -370,7 +379,8 @@ function render(fromSync) {
          h('button', { className: 'cta', onclick: send }, '아들에게 부탁하기')]
       : h('button', { className: 'cta', onclick: () => go(0) }, '필요한 것 고르러 가기'));
 
-  if (fromSync) screens.forEach((s, i) => { const b = s.querySelector('.body'); if (b && tops[i]) b.scrollTop = tops[i]; });
+  // 첫 화면은 제안 카드를 눌러 다시 그릴 때도 보던 자리를 지킨다
+  screens.forEach((s, i) => { const b = s.querySelector('.body'); if (b && tops[i] && (fromSync || i === 0)) b.scrollTop = tops[i]; });
   if (document.getElementById('log').open) renderLog();
   if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus();
 }
