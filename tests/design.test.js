@@ -72,6 +72,10 @@ const problems = (page) => page.evaluate(() => {
     if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push('화면 밖: ' + name(e));
     if (e.tagName !== 'INPUT' && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push('넘침: ' + name(e));
   }
+  // 사용법의 글은 화면 안에 있고 누를 곳을 가리지 않는다
+  const [hole, tip] = ['.hole', '.tip'].map((q) => root.querySelector(q)?.getBoundingClientRect());
+  if (tip && (tip.top < -0.5 || tip.bottom > innerHeight + 0.5)) out.push('사용법 글이 화면 밖');
+  if (hole?.width && tip.top < hole.bottom && tip.bottom > hole.top) out.push('사용법 글이 누를 곳을 가림');
   // 표의 상태는 모든 줄에서 같은 자리에 온다
   for (const t of root.querySelectorAll('table')) {
     const ends = new Set([...t.querySelectorAll('.chip')].map((e) => Math.round(e.getBoundingClientRect().right)));
@@ -147,9 +151,15 @@ const problems = (page) => page.evaluate(() => {
     assert.strictEqual(await s(mom, 0).locator('tbody', { hasText: '참기름' }).locator('.day').innerText(), `${asked.getMonth() + 1}/${asked.getDate()}`);
     await check(mom, 'mom-home', true);
     await s(mom, 0).getByRole('button', { name: '사용법' }).click();
-    await mom.locator('#help[open]').waitFor();
-    await check(mom, 'mom-help', true);
-    await mom.locator('#help .back').click();
+    const steps = await mom.evaluate(() => GUIDE.length);
+    for (let i = 1; i <= steps; i++) {
+      await mom.locator('#help small', { hasText: `${i}/${steps}` }).waitFor();
+      await check(mom, `mom-help-${i}`);
+      await mom.locator('#help .next').click();
+    }
+    // 연습용 물건은 남지도 보내지지도 않는다
+    await mom.waitForFunction(() => !tour, null, { timeout: 2000 });
+    assert.deepStrictEqual(await mom.evaluate(() => [cart, JSON.parse(localStorage.cart || '[]'), window.shared ?? null]), [[], [], null]);
 
     // 누르면 담기고 다시 누르면 빠진다
     await card(OLD.name).click();

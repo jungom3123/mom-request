@@ -62,7 +62,7 @@
   @media (max-height: 500px) { .screen { overflow-y: auto; } .body { flex: none; overflow: visible; } }
 
   /* 목록과 표: 줄 사이에 가는 선만. 상자를 두르지 않고, 색 면 바로 아래에는 긋지 않는다 */
-  .list, table, .add, .empty, .steps { width: var(--fit); margin-inline: auto; }
+  .list, table, .add, .empty { width: var(--fit); margin-inline: auto; }
   .list, table { border-top: var(--hair); }
   .top + * > :first-child { margin-top: var(--s2); }
   .top + * > .list:first-child, .top + * > table:first-child { margin-top: 0; border-top: 0; }
@@ -112,10 +112,6 @@
   .notice, .empty { text-wrap: balance; }
   .top + * > .notice { margin: 0 0 var(--s2); padding: var(--s2) var(--side); background: var(--butter); font-weight: 600; }
   .empty { color: var(--mute); padding: var(--s2) 0; }
-  .steps { padding: 0 0 0 var(--s3); font-size: var(--t-item); }
-  .steps li + li { margin-top: var(--s3); }
-  .steps li::marker { font-weight: 700; }
-  .steps p { margin-top: var(--s1); font-size: var(--t-body); }
 
   footer { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--side); }
   footer:empty { display: none; }
@@ -123,7 +119,23 @@
   .cta.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
 
   dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0 0 var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
-  #help[open] { display: flex; flex-direction: column; padding: 0; } /* .screen처럼 글만 굴리고 버튼은 아래에 둔다 */
+  /* 사용법: 실제 화면을 어둡게 덮고 누를 곳만 밝게 남긴다. 글은 그 바로 위나 아래의 노란 띠에 쓴다 */
+  #help { padding: 0; background: none; overflow: hidden; }
+  #help::backdrop { background: none; }
+  body:has(#help[open]) #track { transition: none; } /* 화면이 넘어가는 중에 재면 자리가 어긋난다 */
+  .hole { position: fixed; border-radius: var(--r); box-shadow: 0 0 0 100vmax var(--ink); opacity: .7; }
+  .tip { position: fixed; left: 0; right: 0; display: flex; flex-direction: column; margin-block: var(--s2); padding: var(--s2) var(--side); background: var(--butter); }
+  .tip::before { content: ''; position: absolute; left: var(--x); top: 0; width: 20px; height: 20px; background: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+  .tip.up::before { top: 100%; }
+  .tip.alone::before { content: none; }
+  .say { position: relative; overflow-y: auto; }
+  .say small { font-size: var(--t-note); color: var(--mute); }
+  .say h2 { width: auto; }
+  .letter { margin-top: var(--s2); padding: var(--s2); background: var(--bg); white-space: pre-line; }
+  .letter:empty { display: none; }
+  .tip .acts { flex: none; justify-content: space-between; margin: var(--s2) 0 0; }
+  .tip .how { min-height: var(--tap); }
+  .next { min-height: var(--tap); padding: var(--s1) var(--s3); border-radius: var(--r); background: var(--accent); color: var(--bg); font-size: var(--t-item); font-weight: 700; }
   /* 날짜 | 물건 | 상태나 버튼 | 지우기. 이름이 남는 폭을 모두 가져가 상태가 늘 같은 자리에 온다 */
   table { border-collapse: collapse; }
   tbody { border-bottom: var(--hair); }
@@ -160,30 +172,12 @@
   </div>
   <div id="logBody"></div>
 </dialog>
-<!-- 버튼 이름을 따옮표로 그대로 옮긴다. 화면의 버튼 이름이나 순서를 바꾸면 여기도 고친다 -->
 <dialog id="help" aria-labelledby="helpTitle">
-  <div class="top">
-    <header><button class="back" onclick="this.closest('dialog').close()">← 뒤로</button></header>
-    <h1 id="helpTitle" tabindex="-1" autofocus>사용법</h1>
+  <button class="hole"></button>
+  <div class="tip">
+    <div class="say" aria-live="polite"><small></small><h2 id="helpTitle"></h2><p></p><p class="letter"></p></div>
+    <div class="acts"><button class="how"></button><button class="next" autofocus></button></div>
   </div>
-  <div class="body">
-    <ol class="steps">
-      <li><b>첫 화면에서 분류를 누르세요.</b>
-        <p>참기름이 필요하면 "식재료", 샴푸가 필요하면 "화장품"을 누르면 돼요.</p></li>
-      <li><b>필요한 물건을 모두 누르세요.</b>
-        <p>누른 물건에는 체크 표시가 생겨요. 잘못 눌렀으면 한 번 더 누르세요.</p>
-        <p>찾는 물건이 없으면 첫 화면의 "기타"에 직접 적고 "담기"를 누르세요.</p></li>
-      <li><b>더 필요한 게 있으면 "뒤로"를 누르세요.</b>
-        <p>다른 분류에서 더 고를 수 있어요. 앞에서 고른 물건은 그대로 남아 있어요.</p></li>
-      <li><b>다 골랐으면 맨 아래 초록 버튼을 누르세요.</b>
-        <p>고른 물건이 모두 나와요. 급한 건 "급해요"를, 필요 없는 건 "빼기"를 누르세요.</p></li>
-      <li><b>"아들에게 부탁하기"를 누르고 카카오톡을 고르세요.</b>
-        <p>어디로 보낼지 묻는 창이 뜨면 거기서 카카오톡을 누르세요. 그 창을 그냥 닫아도 고른 물건은 사라지지 않아요.</p></li>
-      <li><b>카카오톡에서 아들을 찾아 보내세요.</b>
-        <p>부탁할 물건은 이미 다 적혀 있어요. 따로 쓰지 않아도 돼요.</p></li>
-    </ol>
-  </div>
-  <footer><button class="cta" onclick="this.closest('dialog').close()">고르러 가기</button></footer>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -250,7 +244,7 @@ function buildMessage(items, now = new Date()) {
 let st = { screen: 0, cat: null };
 history.replaceState(st, '');
 function go(screen, cat = st.cat) { st = { screen, cat }; history.pushState(st, ''); render(); screens[screen].scrollTop = 0; }
-window.onpopstate = e => { st = e.state || { screen: 0, cat: null }; render(); };
+window.onpopstate = e => { if (tour) return help.close(); st = e.state || { screen: 0, cat: null }; render(); };
 
 function toggle(cat, name) {
   const i = find(cat, name);
@@ -383,12 +377,76 @@ function renderSon() {
     asked.length ? check : null);
 }
 
-// 엄마 화면에만 있다. 다시 열면 첫 단계부터 보인다
-function openHelp() {
-  const help = document.getElementById('help');
-  help.showModal();
-  help.querySelector('.body').scrollTop = 0;
+// ───── 사용법: 실제 화면 위에 누를 곳을 하나씩 짚어 준다 (엄마 화면) ─────
+// 밝은 곳이나 "다음"을 누르면 다음 단계로 간다. 보이는 물건은 연습용이라 save와 send를 부르지 않는다
+// 버튼 이름은 화면에 적힌 그대로 따옴표로 쓴다. 화면의 버튼 이름이나 순서를 바꾸면 여기도 고친다
+const OIL = { cat: '식재료', name: '참기름', urgent: false }, CELL = { cat: ETC, name: '건전지', urgent: false };
+const GUIDE = [
+  { screen: 0, cart: [], target: '[data-k="c|식재료"]', title: '첫 화면에서 분류를 누르세요.',
+    text: '참기름이 필요하면 "식재료", 샴푸가 필요하면 "화장품"을 누르면 돼요. 지금은 연습이라 눌러도 아들에게 가지 않아요.' },
+  { screen: 1, cat: '식재료', cart: [], target: '[data-k="식재료|참기름"]', title: '필요한 물건을 모두 누르세요.',
+    text: '누른 물건에는 체크 표시가 생겨요. 잘못 눌렀으면 한 번 더 누르세요.' },
+  { screen: 1, cat: '식재료', cart: [OIL], target: '.back', title: '더 필요한 게 있으면 "뒤로"를 누르세요.',
+    text: '다른 분류에서 더 고를 수 있어요. 앞에서 고른 물건은 그대로 남아 있어요.' },
+  { screen: 0, cart: [OIL], target: '[data-k="c|기타"]', title: '찾는 물건이 없으면 "기타"를 누르세요.',
+    text: '필요한 걸 직접 적고 "담기"를 누르면 돼요.' },
+  { screen: 1, cat: ETC, cart: [OIL, CELL], target: 'footer .cta', title: '다 골랐으면 맨 아래 초록 버튼을 누르세요.',
+    text: '고른 물건이 모두 나와요.' },
+  { screen: 2, cart: [OIL, CELL], target: '.row', title: '급한 건 "급해요"를 누르세요.',
+    text: '필요 없는 건 "빼기"를 누르세요.' },
+  { screen: 2, cart: [{ ...OIL, urgent: true }, CELL], target: 'footer .cta:last-child', title: '"아들에게 부탁하기"를 누르고 카카오톡을 고르세요.',
+    text: '어디로 보낼지 묻는 창이 뜨면 거기서 카카오톡을 누르세요. 그 창을 그냥 닫아도 고른 물건은 사라지지 않아요.' },
+  // 카카오톡 화면은 앱 밖이라 짚을 수 없다. 대신 실제로 가는 글을 보여 준다
+  { screen: 2, cart: [{ ...OIL, urgent: true }, CELL], letter: true, title: '카카오톡에서 아들을 찾아 보내세요.',
+    text: '부탁할 물건은 이미 다 적혀 있어요. 따로 쓰지 않아도 돼요.' },
+];
+const help = document.getElementById('help'), hole = help.querySelector('.hole'), tip = help.querySelector('.tip');
+let tour = null; // 안내 중이면 { i: 단계, cart: 엄마가 실제로 담아 둔 것 }
+function openHelp() { tour = { i: 0, cart }; help.showModal(); showStep(0); }
+function showStep(i) {
+  if (i === GUIDE.length) return help.close();
+  const g = GUIDE[i], last = i === GUIDE.length - 1;
+  tour.i = i;
+  st = { screen: g.screen, cat: g.cat ?? null };
+  cart = g.cart;
+  hole.ariaLabel = g.title;
+  help.querySelector('small').textContent = `${i + 1}/${GUIDE.length}`;
+  help.querySelector('h2').textContent = g.title;
+  help.querySelector('p').textContent = g.text;
+  help.querySelector('.letter').textContent = g.letter ? buildMessage(cart) : '';
+  help.querySelector('.how').textContent = last ? '다시 보기' : '그만 보기';
+  help.querySelector('.next').textContent = last ? '고르러 가기' : '다음';
+  render(); // 끝에서 placeHelp를 부른다
 }
+// 누를 곳에 구멍을 맞추고, 글은 가리지 않게 그 아래에 둔다. 자리가 없으면 위에 둔다
+function placeHelp() {
+  const { target } = GUIDE[tour.i], el = target && screens[st.screen].querySelector(target);
+  const full = help.clientHeight, gap = parseFloat(getComputedStyle(tip).marginTop);
+  let r = new DOMRect(0, full, 0, 0); // 짚을 곳이 없으면 모두 어둡게 하고 글은 맨 아래에
+  tip.style.maxHeight = '';
+  for (const block of el ? ['center', 'start', 'end'] : []) { // 낮은 화면에서는 누를 곳을 위나 아래 끝으로 밀어 글 자리를 만든다
+    el.scrollIntoView({ block });
+    r = el.getBoundingClientRect();
+    if (Math.max(r.top, full - r.bottom) >= tip.offsetHeight + gap) break;
+  }
+  const below = full - r.bottom, up = below < tip.offsetHeight + gap && r.top > below;
+  const side = el && !el.matches('.cta') ? Math.min(gap / 2, r.left) : 0; // 글자가 밝은 곳 가장자리에 붙지 않게 양옆을 넓힌다. 색이 찬 버튼은 그대로
+  Object.assign(hole.style, { left: r.left - side + 'px', top: r.top + 'px', width: r.width + 2 * side + 'px', height: r.height + 'px' });
+  Object.assign(tip.style, { top: up ? 'auto' : r.bottom + 'px', bottom: up ? full - r.top + 'px' : 'auto', maxHeight: (up ? r.top : below) - gap + 'px' });
+  tip.style.setProperty('--x', r.left + r.width / 2 + 'px');
+  tip.className = `tip ${up ? 'up' : ''} ${el ? '' : 'alone'}`;
+  help.querySelector('.say').scrollTop = 0;
+}
+hole.onclick = help.querySelector('.next').onclick = () => showStep(tour.i + 1);
+help.querySelector('.how').onclick = () => tour.i === GUIDE.length - 1 ? showStep(0) : help.close();
+// "그만 보기", 폰의 뒤로가기, 끝까지 본 때 모두 여기로 온다. 담아 둔 것과 첫 화면을 되돌린다
+help.onclose = () => {
+  cart = tour.cart; tour = null; st = { screen: 0, cat: null };
+  render();
+  document.querySelector('[data-k="how"]').focus();
+};
+addEventListener('resize', () => tour && placeHelp());
+
 function openLog() { renderLog(); document.getElementById('log').showModal(); }
 // 연결됐으면 같은 분에 함께 보낸 시트 줄을 한 묶음으로 만들어 폰의 옛 기록과 날짜순으로 섞는다
 function logEntries() {
@@ -495,6 +553,7 @@ function render(fromSync) {
   // 첫 화면은 제안을 눌러 다시 그릴 때도 보던 자리를 지킨다
   screens.forEach((s, i) => { const b = s.querySelector('.body'); if (b && tops[i] && (fromSync || i === 0)) b.scrollTop = tops[i]; });
   if (document.getElementById('log').open) renderLog();
+  if (tour) placeHelp();
   if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus();
 }
 // 누르고 있는 사이 버튼을 갈아 끼우면 그 누름이 사라진다. 그동안 온 변경은 손을 뗀 뒤에 그린다
