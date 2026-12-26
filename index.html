@@ -360,22 +360,25 @@ function render(fromSync) {
   // 2. 소분류. 입력 중에 상대의 변경이 오면 이 화면은 두어 글자와 키보드를 지킨다
   if (st.cat && !typing) {
     const cat = CATALOG.find(c => c.name === st.cat);
-    let body;
+    let body, take = () => {};
     if (cat) body = h('div', { className: 'grid' }, cat.items.map(name => itemCard(cat.name, name)));
     else {
       const input = h('input', { placeholder: '예: 건전지', ariaLabel: '필요한 것 입력', maxLength: 40, enterKeyHint: 'done' });
-      const add = e => {
-        e.preventDefault();
+      take = () => {
         const name = input.value.trim();
         if (name && find(ETC, name) < 0) { cart.push({ cat: ETC, name, urgent: false }); save(); }
-        render(); screens[1].querySelector('input').focus();
+      };
+      const add = e => {
+        e.preventDefault();
+        take(); render(); screens[1].querySelector('input').focus();
       };
       if (fromSync) input.value = typed ?? '';
       body = [h('form', { className: 'add', onsubmit: add }, input, h('button', {}, '담기')),
         h('div', { className: 'grid' }, cart.filter(c => c.cat === ETC).map(c => itemCard(ETC, c.name)))];
     }
+    // 적어 두고 "담기" 없이 "다음"을 눌러도 적은 것이 사라지지 않게 담고 넘어간다
     shell(1, st.cat, cat ? '필요한 걸 모두 눌러 주세요.' : '목록에 없는 건 직접 적어 주세요.', body,
-      n ? h('button', { className: 'cta', onclick: () => go(2) }, `다음 (${n}개 담음)`) : null);
+      n ? h('button', { className: 'cta', onclick: () => { take(); go(2); } }, `다음 (${n}개 담음)`) : null);
   }
 
   // 3. 확인
