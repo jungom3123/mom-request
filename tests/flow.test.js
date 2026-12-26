@@ -14,7 +14,12 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
   const errors = [];
   const open = async (role) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    await context.addInitScript(() => { navigator.share = async (data) => { window.shared = data.text; }; });
+    await context.addInitScript(() => {
+      navigator.share = async (data) => { window.shared = data.text; };
+      window.notices = [];
+      new MutationObserver(() => document.querySelectorAll('.notice').forEach((e) => window.notices.push(e.textContent)))
+        .observe(document, { childList: true, subtree: true });
+    });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(role + ' pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(role + ' console: ' + m.text()); });
@@ -73,6 +78,8 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     assert.strictEqual(line['물건'], '참기름');
     assert.strictEqual(line['상태'], '도착함');
     assert.ok(line['도착일'], '도착일이 비었다');
+    // 연결이 정상이면 누를 때마다 "연결되면 보낼게요"가 떴다 사라지지 않는다
+    for (const page of [mom, son]) assert.deepStrictEqual(await page.evaluate(() => window.notices), []);
     assert.deepStrictEqual(errors, []);
     console.log('OK');
   } finally {

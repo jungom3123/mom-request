@@ -228,10 +228,10 @@ function itemCard(cat, name) {
   return b;
 }
 
-// 예외 안내 한 줄. 정상이면 아무것도 없다.
+// 예외 안내 한 줄. 정상이면 아무것도 없다. 보내는 몇 초 동안에도 띄우지 않고, 전송이 실패했을 때만
 const notice = () => {
   const text = denied() ? '초대 링크가 맞지 않아요. 링크를 다시 받아 주세요.'
-    : Sync.pending ? `연결되면 보낼게요 (${Sync.pending}개)` : null;
+    : Sync.pending && Sync.status !== 'ok' ? `연결되면 보낼게요 (${Sync.pending}개)` : null;
   return text && h('p', { className: 'notice', role: 'status' }, text);
 };
 // date를 주면 "12/26 주문함"처럼 앞에 붙인다. 시트에 적은 모르는 상태는 칩 없이 그대로
