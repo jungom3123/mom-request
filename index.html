@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#FBF7F2">
 <title>엄마의 부탁</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -39,6 +39,8 @@
   h1 { font-size: 32px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
   .sub { color: var(--mute); margin-top: var(--s1); margin-bottom: var(--s3); }
   .body { flex: 1; overflow-y: auto; padding-bottom: var(--s2); }
+  /* 폰을 눕혀 화면이 낮으면 목록 자리가 남지 않는다. 그때는 화면 전체를 굴린다 */
+  @media (max-height: 500px) { .screen { overflow-y: auto; } .body { flex: none; overflow: visible; } }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 
   .card {
@@ -175,7 +177,7 @@ function buildMessage(items, now = new Date()) {
 // ───── 화면 이동 (폰의 뒤로가기 버튼도 동작) ─────
 let st = { screen: 0, cat: null };
 history.replaceState(st, '');
-function go(screen, cat = st.cat) { st = { screen, cat }; history.pushState(st, ''); render(); }
+function go(screen, cat = st.cat) { st = { screen, cat }; history.pushState(st, ''); render(); screens[screen].scrollTop = 0; }
 window.onpopstate = e => { st = e.state || { screen: 0, cat: null }; render(); };
 
 function toggle(cat, name) {
