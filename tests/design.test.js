@@ -36,10 +36,12 @@ const LONG = '아주긴이름의물건'.repeat(5);
 const SUGGESTED = [
   { cat: '화장품', name: '스킨', days: [82, 68, 54, 40, 26, 12] },
   { cat: '기타', name: '긴제안물건'.repeat(8), days: [40, 26, 12] },
+  { cat: '', name: '건전지', days: [40, 26, 12] }, // 시트에 분류 없이 손으로 적은 줄
 ];
+const TOO_LONG = { cat: '기타', name: '넘는이름'.repeat(10) + '넘', days: [40, 26, 12] }; // 서버가 받지 않는 41자
 const OLD = { cat: '식재료', name: '꽃게 간장', days: [41, 27, 13] }; // 폰의 옛 기록에만 있다
 
-const history = SUGGESTED.flatMap(({ cat, name, days }) => days.map((n) => (
+const history = [...SUGGESTED, TOO_LONG].flatMap(({ cat, name, days }) => days.map((n) => (
   { ID: randomUUID(), '부탁일시': ago(n + 1), '분류': cat, '물건': name, '상태': '도착함', '도착일': ago(n) })));
 const line = (cat, name, status, more = {}) => ({ ID: randomUUID(), '부탁일시': ago(2), '분류': cat, '물건': name, '상태': status, ...more });
 const now = [
@@ -74,7 +76,7 @@ const problems = (page) => page.evaluate(() => {
   console.log('ok   CSS에 새 색, 새 간격 값 없음');
   const due = suggest([...history.map((r) => ({ cat: r['분류'], name: r['물건'], at: r['부탁일시'], arrived: r['도착일'], status: r['상태'] })),
     ...log.map((e) => ({ ...e.items[0], at: e.at }))], new Date()).map((x) => x.name);
-  assert.deepStrictEqual(due.sort(), [...SUGGESTED, OLD].map((x) => x.name).sort(), '씨앗 기록이 제안을 만들지 않는다');
+  assert.deepStrictEqual(due.sort(), [...SUGGESTED, TOO_LONG, OLD].map((x) => x.name).sort(), '씨앗 기록이 제안을 만들지 않는다');
 
   fs.mkdirSync(path.join(ROOT, 'shots'), { recursive: true });
   const server = await serve();
@@ -127,6 +129,7 @@ const problems = (page) => page.evaluate(() => {
     await s(mom, 0).getByRole('heading', { name: '살 때가 된 것' }).waitFor({ timeout: 5000 });
     const card = (name) => s(mom, 0).locator('.card', { hasText: name });
     for (const x of [...SUGGESTED, OLD]) await card(x.name).waitFor({ timeout: 5000 });
+    assert.strictEqual(await card(TOO_LONG.name).count(), 0, '보내면 버려질 물건을 제안했다');
     // 도착한 물건의 날짜는 부탁한 날이 아니라 도착한 날이다
     const day = new Date(ago(12));
     await card('스킨').getByText(`✓ ${day.getMonth() + 1}/${day.getDate()} 도착함`, { exact: true }).waitFor({ timeout: 5000 });
@@ -163,12 +166,14 @@ const problems = (page) => page.evaluate(() => {
     assert.deepStrictEqual(found, []);
     console.log('ok   화면 여섯 개 × 폭 네 개: 버튼 52px, 글자 16px, 가로 넘침 없음');
 
-    await s(mom, 0).getByRole('button', { name: '담은 것 보기 (2개)' }).click();
+    await card('건전지').click();
+    await s(mom, 0).getByRole('button', { name: '담은 것 보기 (3개)' }).click();
     await s(mom, 2).getByText('아들에게 부탁하기').click();
     await mom.waitForFunction(() => Sync.pending === 0, null, { timeout: 40000 });
     const raw = await hook('raw', tab);
     const sent = raw.display.map((r) => Object.fromEntries(raw.head.map((h, i) => [h, r[i]]))).slice(history.length + now.length);
-    assert.deepStrictEqual(sent.map((r) => [r['물건'], r['제안']]).sort(), [['선크림', 'FALSE'], ['스킨', 'TRUE']]);
+    assert.deepStrictEqual(sent.map((r) => [r['물건'], r['분류'], r['제안']]).sort(),
+      [['건전지', '기타', 'TRUE'], ['선크림', '화장품', 'FALSE'], ['스킨', '화장품', 'TRUE']]);
     // 보낸 물건은 진행 중이라 제안에서 빠진다
     assert.strictEqual(await card('스킨').count(), 0);
     console.log('ok   90일 기록의 제안이 첫 화면에 뜨고, 제안 표시가 시트에 저장됨');

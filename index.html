@@ -147,13 +147,15 @@ const NEXT = { 확인함: ['주문함', '주문했어요'], 주문함: ['도착�
 const son = Sync.linked && Sync.role === 'son';
 const denied = () => Sync.status === 'denied';
 // 거절되면 앞서 받아 둔 시트 사본은 그리지 않는다. 아직 안 보낸 내 부탁은 남긴다
-const rows = () => denied() ? Sync.rows().filter(r => r.pending) : Sync.rows();
+// 시트에 분류 없이 적은 줄은 기타로 본다. 빈 분류로 다시 보내면 서버가 받지 않는다
+const rows = () => Sync.rows().filter(r => r.pending || !denied()).map(r => r.cat.trim() ? r : { ...r, cat: ETC });
 // 도착한 줄은 도착한 그날(폰의 현지 날짜)까지만 첫 화면에 남긴다
 const current = r => r.status !== '도착함' || new Date(r.arrived).toDateString() === new Date().toDateString();
 const arrivedLast = (a, b) => (a.status === '도착함') - (b.status === '도착함');
-// 살 때가 된 물건. 연결됐을 때만, 시트 줄과 폰의 옛 기록을 함께 넣어 계산한다
+// 살 때가 된 물건. 연결됐을 때만, 시트 줄과 폰의 옛 기록을 함께 넣어 계산한다. 서버가 받지 않는 긴 글자는 뺀다
 const due = () => Sync.linked
-  ? suggest([...rows(), ...log.flatMap(e => e.items.map(i => ({ ...i, at: e.at })))], new Date()) : [];
+  ? suggest([...rows(), ...log.flatMap(e => e.items.map(i => ({ ...i, at: e.at })))], new Date())
+    .filter(x => x.name.trim() && x.name.length <= 40 && x.cat.length <= 20) : [];
 
 function h(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
