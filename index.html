@@ -260,7 +260,7 @@ function dateChip(cat, name) {
 
 const group = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
 
-let stepped = 0; // 아들이 단계 버튼을 마지막으로 누른 때
+let stepped = { at: 0, x: 0, y: 0 }; // 아들이 단계 버튼을 마지막으로 누른 때와 자리
 // 아들 첫 화면: 상태마다 묶어 새 부탁과 이미 산 것이 섞이지 않게 한다. 묶음 안에서는 급한 것, 오래된 것 먼저
 const GROUPS = [['새 부탁', '부탁함'], ['살 것', '확인함'], ['주문한 것', '주문함'], ['오늘 도착한 것', '도착함'], ['그 밖', null]];
 function renderSon() {
@@ -273,10 +273,11 @@ function renderSon() {
     let button = null;
     if (NEXT[r.status]) {
       const [status, label] = NEXT[r.status];
-      // 누르면 같은 자리에 다음 단계나 다른 물건의 버튼이 온다. 연달아 누른 것이 거기까지 눌리지 않게 한다
-      button = h('button', { className: 'step', onclick: () => {
-        const again = Date.now() - stepped < 700;
-        stepped = Date.now();
+      // 누르면 같은 자리에 다음 단계나 다른 물건의 버튼이 온다. 두 번 누르기가 거기까지 눌리지 않게 한다.
+      // 자리가 다른 버튼은 일부러 누른 것이므로 바로 받는다
+      button = h('button', { className: 'step', onclick: e => {
+        const again = e.timeStamp - stepped.at < 300 && Math.hypot(e.clientX - stepped.x, e.clientY - stepped.y) < 40;
+        stepped = { at: e.timeStamp, x: e.clientX, y: e.clientY };
         if (again) return;
         Sync.set([r.id], status);
       } }, label);
@@ -404,9 +405,17 @@ function render(fromSync) {
   if (document.getElementById('log').open) renderLog();
   if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus();
 }
+// 누르고 있는 사이 버튼을 갈아 끼우면 그 누름이 사라진다. 그동안 온 변경은 손을 뗀 뒤에 그린다
+let pressing = false, late = false;
+addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const up of ['pointerup', 'pointercancel']) addEventListener(up, () => setTimeout(() => {
+  pressing = false;
+  if (late) { late = false; render(true); }
+}), true);
 Sync.onchange = () => {
   if (waiting()) document.getElementById('toast').classList.remove('show'); // "보냈어요"와 "연결되면 보낼게요"가 함께 보이지 않게
-  render(true);
+  if (pressing) late = true;
+  else render(true);
 };
 render();
 // 인터넷 없이 열기. file://에서는 실패하고 조용히 넘어간다

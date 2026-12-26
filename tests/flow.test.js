@@ -94,6 +94,16 @@ const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
     const both = await hook('raw', tab);
     assert.deepStrictEqual(both.display.map((r) => ['물건', '상태'].map((h) => r[both.head.indexOf(h)])),
       [['참기름', '도착함'], ['돼지고기', '도착함'], ['소고기', '주문함']]);
+    // 자리가 다른 버튼은 쉬지 않고 이어 눌러도 모두 반영된다. 아래부터 눌러야 남은 버튼이 움직이지 않는다
+    const quick = ['들기름', '꽃게 간장', '올리브 오일'];
+    assert.ok((await hook('append', tab, { rows: quick.map((name, i) => (
+      { ID: randomUUID(), '부탁일시': new Date(Date.now() - (9 - i) * 6e4).toISOString(), '분류': '식재료', '물건': name, '상태': '확인함' })) })).ok);
+    await other('올리브 오일').waitFor({ timeout: 40000 });
+    for (const name of [...quick].reverse()) await other(name).getByRole('button', { name: '주문했어요' }).click();
+    await son.waitForFunction(() => Sync.pending === 0, null, { timeout: 40000 });
+    const many = await hook('raw', tab);
+    assert.deepStrictEqual(many.display.slice(-3).map((r) => ['물건', '상태'].map((h) => r[many.head.indexOf(h)])),
+      quick.map((name) => [name, '주문함']));
     // 연결이 정상이면 누를 때마다 "연결되면 보낼게요"가 떴다 사라지지 않는다
     for (const page of [mom, son]) assert.deepStrictEqual(await page.evaluate(() => window.notices), []);
     assert.deepStrictEqual(errors, []);
