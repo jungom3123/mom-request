@@ -30,7 +30,7 @@ function checkCss() {
   assert.deepStrictEqual(raw, [], '토큰을 거치지 않은 값');
   const spacing = [...css.matchAll(/[;{\s]((?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)?)\s*:\s*([^;}]+)/g)];
   assert.ok(spacing.length > 10);
-  const odd = spacing.filter((m) => !m[2].trim().split(/\s+/).every((v) => /^(0|auto|var\(--s[123]\))$/.test(v)));
+  const odd = spacing.filter((m) => !m[2].trim().split(/\s+/).every((v) => /^(0|auto|var\(--(s[123]|side)\))$/.test(v)));
   assert.deepStrictEqual(odd.map((m) => m[1] + ': ' + m[2]), [], '새 간격 값');
   assert.ok(!/innerHTML/.test(html), 'innerHTML');
 }

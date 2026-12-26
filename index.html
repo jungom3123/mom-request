@@ -11,12 +11,16 @@
 <style>
   /* 기준은 design.md. 색, 글자 크기, 간격, 높이는 여기에만 숫자로 적는다 */
   :root {
-    --bg: #FFFFFF; --soft: #F1F1ED; --ink: #1B1B19; --mute: #5A5A55; --line: #D6D6D0;
-    --accent: #17479E; --urgent: #B3261E;
+    --bg: #FFFFFF; --soft: #EEF2EF; --ink: #22302A; --mute: #55605A; --line: #D6DDD9;
+    --accent: #27694F; --urgent: #B3261E;
+    --sky: #DCEAF7; --leaf: #DDEBCF; --rose: #F9DDE2; --butter: #FBEBB6;
     --t-title: 28px; --t-cat: 24px; --t-item: 20px; --t-body: 18px; --t-note: 16px;
     --s1: 8px; --s2: 16px; --s3: 32px;
     --tap: 52px; --tap-big: 64px; --r: 4px; --page: 430px;
-    --rule: 2px solid var(--ink); --hair: 1px solid var(--line);
+    --hair: 1px solid var(--line);
+    /* 내용은 PC에서도 폰 폭 한 줄, 색 면은 화면 끝까지 */
+    --fit: min(100% - 2 * var(--s2), var(--page)); --side: calc((100% - var(--fit)) / 2);
+    --tint: var(--sky);
   }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: clip; } /* clip: 입력칸 포커스 때 화면이 옆으로 밀리지 않게 */
@@ -30,8 +34,14 @@
 
   #track { display: flex; width: 300vw; height: 100dvh; transition: transform .25s ease; }
   @media (prefers-reduced-motion: reduce) { #track { transition: none; } }
-  .screen { width: 100vw; height: 100%; display: flex; flex-direction: column; padding: var(--s2) var(--s2) 0; }
-  .screen > *, dialog > * { width: 100%; max-width: var(--page); margin-inline: auto; } /* PC에서도 폰 폭 한 줄로 */
+  .screen { width: 100vw; height: 100%; display: flex; flex-direction: column; }
+
+  /* 색 면: 화면마다 맨 위, 분류 줄, 아들 화면의 묶음 제목. 분류의 색은 그 물건 화면까지 이어진다 */
+  .leaf { --tint: var(--leaf); }
+  .rose { --tint: var(--rose); }
+  .butter { --tint: var(--butter); }
+  .top, .cat, .band { background: var(--tint); }
+  .top { padding: var(--s2) var(--side); }
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s1); min-height: var(--tap); }
   .back, .past, .del { min-width: var(--tap); min-height: var(--tap); font-weight: 600; white-space: nowrap; }
@@ -43,15 +53,21 @@
 
   h1 { font-size: var(--t-title); line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
   h1:focus { outline: none; } /* 지난 부탁을 열 때 제목이 초점을 받는다 */
-  h2 { font-size: var(--t-item); font-weight: 700; margin-bottom: var(--s1); }
+  h2 { width: var(--fit); margin: 0 auto var(--s1); font-size: var(--t-item); font-weight: 700; }
+  .band { width: auto; margin-bottom: 0; padding: var(--s1) var(--side); }
   .sub { color: var(--mute); margin-top: var(--s1); }
-  .body { flex: 1; overflow-y: auto; margin-top: var(--s2); padding-bottom: var(--s2); }
-  #logBody { margin-top: var(--s2); }
+  .body { flex: 1; overflow-y: auto; padding-bottom: var(--s2); }
   /* 폰을 눕혀 화면이 낮으면 목록 자리가 남지 않는다. 그때는 화면 전체를 굴린다 */
   @media (max-height: 500px) { .screen { overflow-y: auto; } .body { flex: none; overflow: visible; } }
 
-  /* 목록과 표: 윗선은 굵게, 줄 사이는 가는 선. 상자를 두르지 않는다 */
-  .list, table { border-top: var(--rule); }
+  /* 목록과 표: 줄 사이에 가는 선만. 상자를 두르지 않고, 색 면 바로 아래에는 긋지 않는다 */
+  .list, table, .add, .empty { width: var(--fit); margin-inline: auto; }
+  .list, table { border-top: var(--hair); }
+  .top + * > :first-child { margin-top: var(--s2); }
+  .top + * > .list:first-child, .top + * > table:first-child { margin-top: 0; border-top: 0; }
+  .band + table { border-top: 0; }
+  .list:has(.cat) { width: auto; border-top: 0; }
+  .top + * > .list:has(.cat):first-child { margin-top: var(--s2); }
   b, .name { font-weight: 600; overflow-wrap: anywhere; } /* 띄어쓰기 없는 긴 이름이 화면을 넓히지 않게 */
   /* card, chip은 test.js가 찾는 이름이라 남겼다. 모양은 카드와 칩이 아니라 줄과 글자다 */
   .card {
@@ -61,6 +77,7 @@
   .card:active { background: var(--soft); }
   .card:focus-visible { outline-offset: -3px; }
   .card b { flex: 1; min-width: 0; font-size: var(--t-item); }
+  .cat { padding: var(--s2) var(--side); border-bottom: 0; }
   .cat b { font-size: var(--t-cat); font-weight: 700; }
   .cat small { color: var(--mute); font-size: var(--t-note); font-weight: 400; margin-left: var(--s1); }
   .cat::after { content: ''; flex: none; width: 10px; height: 10px; margin-right: var(--s1); border: solid var(--mute); border-width: 2px 2px 0 0; transform: rotate(45deg); }
@@ -80,29 +97,29 @@
   .add input { flex: 1; min-width: 0; padding: var(--s2); border: 1px solid var(--mute); border-radius: var(--r); background: var(--bg); font-size: var(--t-item); }
   .add input::placeholder { color: var(--mute); }
   .add input:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-  .add button { padding: var(--s2); border-radius: var(--r); background: var(--ink); color: var(--bg); font-weight: 700; }
+  .add button { padding: var(--s2); border-radius: var(--r); background: var(--accent); color: var(--bg); font-weight: 700; }
 
   div.row { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s2); padding: var(--s1) 0; border-bottom: var(--hair); }
   div.row b { flex: 1 1 5em; min-width: 0; font-size: var(--t-item); }
   .acts { display: flex; gap: var(--s2); margin-left: auto; } /* 좁아서 아랫줄로 내려가도 오른쪽에 */
   .urgent { display: flex; align-items: center; gap: var(--s1); min-height: var(--tap); font-weight: 600; white-space: nowrap; }
   .urgent[aria-pressed="true"] { --accent: var(--urgent); color: var(--urgent); }
-  .step { padding: var(--s1) var(--s2); min-height: var(--tap); border: 1px solid var(--ink); border-radius: var(--r); font-weight: 600; white-space: nowrap; }
+  .step { padding: var(--s1) var(--s2); min-height: var(--tap); border: 1px solid var(--accent); border-radius: var(--r); color: var(--accent); font-weight: 600; white-space: nowrap; }
   .step:active, .ghost:active { background: var(--soft); }
 
   .body > * + section, .body > section + * { margin-top: var(--s3); }
   .notice, .empty { text-wrap: balance; }
-  .notice { padding: var(--s2); border-radius: var(--r); background: var(--soft); font-weight: 600; margin-bottom: var(--s2); }
+  .top + * > .notice { margin: 0 0 var(--s2); padding: var(--s2) var(--side); background: var(--butter); font-weight: 600; }
   .empty { color: var(--mute); padding: var(--s2) 0; }
 
-  footer { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) 0; }
+  footer { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--side); }
   footer:empty { display: none; }
   .cta { padding: var(--s2); min-height: var(--tap-big); border-radius: var(--r); font-size: var(--t-item); font-weight: 700; background: var(--accent); color: var(--bg); }
-  .cta.ghost { background: none; color: var(--ink); border: 1px solid var(--ink); }
+  .cta.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
 
-  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0 0 var(--s2); background: var(--bg); color: var(--ink); overflow-y: auto; }
   /* 날짜 | 물건 | 상태나 버튼 | 지우기. 이름이 남는 폭을 모두 가져가 상태가 늘 같은 자리에 온다 */
-  table { width: 100%; border-collapse: collapse; }
+  table { border-collapse: collapse; }
   tbody { border-bottom: var(--hair); }
   tr + tr td { border-top: var(--hair); }
   td { padding: var(--s2) 0; vertical-align: baseline; }
@@ -112,9 +129,8 @@
   .end:has(button) { padding: var(--s1) 0; }
   .end + .end { padding-left: var(--s2); }
   .log tr + tr td { border-top: 0; padding-top: 0; } /* 지우기가 묶음 전체의 것으로 보이게 */
-  .bought { border-top-width: 1px; color: var(--mute); }
+  .bought { color: var(--mute); }
   .bought .name { font-weight: 400; }
-  .bought .step { color: var(--ink); }
 
   #toast {
     position: fixed; left: var(--s2); right: var(--s2); bottom: var(--s3); padding: var(--s2);
@@ -132,8 +148,10 @@
   <section class="screen"></section>
 </main>
 <dialog id="log" aria-labelledby="logTitle">
-  <header><button class="back" onclick="this.closest('dialog').close()">← 뒤로</button></header>
-  <h1 id="logTitle" tabindex="-1" autofocus>지난 부탁</h1>
+  <div class="top">
+    <header><button class="back" onclick="this.closest('dialog').close()">← 뒤로</button></header>
+    <h1 id="logTitle" tabindex="-1" autofocus>지난 부탁</h1>
+  </div>
   <div id="logBody"></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -142,12 +160,14 @@
 <script src="sync.js"></script>
 <script>
 // ───── 여기만 고치면 목록이 바뀝니다 ─────
+// tint는 분류의 색: leaf(연두) rose(분홍) butter(노랑) sky(하늘)
 const CATALOG = [
-  { name: '식재료', items: ['올리브 오일', '꽃게 간장', '참기름', '들기름', '돼지고기', '소고기'] },
-  { name: '화장품', items: ['스킨', '로션', '앰플', '선크림', '폼클렌징', '바디로션', '샴푸', '바디워시'] },
+  { name: '식재료', tint: 'leaf', items: ['올리브 오일', '꽃게 간장', '참기름', '들기름', '돼지고기', '소고기'] },
+  { name: '화장품', tint: 'rose', items: ['스킨', '로션', '앰플', '선크림', '폼클렌징', '바디로션', '샴푸', '바디워시'] },
 ];
 // ─────────────────────────────────────
 const ETC = '기타';
+const tintOf = cat => CATALOG.find(c => c.name === cat)?.tint ?? 'butter';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let cart = load('cart', []);   // [{cat, name, urgent}]
@@ -229,12 +249,13 @@ async function send() {
 // ───── 화면 그리기 ─────
 const screens = [...document.querySelectorAll('.screen')];
 
-function shell(i, title, sub, body, buttons) {
+function shell(i, title, sub, body, buttons, tint = '') {
   const h1 = h('h1', {}, title);
   screens[i].replaceChildren(
-    ...(i > 0 ? [h('header', {}, h('button', { className: 'back', onclick: () => history.back() }, '← 뒤로')), h1]
-      : [h('header', {}, h1, h('button', { className: 'past', onclick: openLog }, '지난 부탁'))]),
-    ...(sub ? [h('p', { className: 'sub' }, sub)] : []), // replaceChildren은 null을 글자로 넣는다
+    h('div', { className: `top ${tint}` },
+      i > 0 ? [h('header', {}, h('button', { className: 'back', onclick: () => history.back() }, '← 뒤로')), h1]
+        : h('header', {}, h1, h('button', { className: 'past', onclick: openLog }, '지난 부탁')),
+      sub && h('p', { className: 'sub' }, sub)),
     h('div', { className: 'body' }, body),
     h('footer', {}, buttons));
 }
@@ -269,7 +290,7 @@ function lastText(cat, name) {
   return last ? h('span', { className: 'chip done' }, `✓ ${md(last)} 부탁함`) : null;
 }
 
-const group = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
+const group = (title, body, className = '') => h('section', {}, h('h2', { className }, title), body);
 
 // 부탁 표. 엄마 첫 화면, 아들 화면, 지난 부탁이 함께 쓴다
 // days: [{ at, lines: [[물건, 상태나 버튼]], del }]. 날짜와 지우기는 묶음에 한 번만 쓴다
@@ -289,7 +310,8 @@ const byDay = (list, line) => list.reduce((days, r) => {
 
 let stepped = { at: 0, x: 0, y: 0 }; // 아들이 단계 버튼을 마지막으로 누른 때와 자리
 // 아들 첫 화면: 상태마다 묶어 새 부탁과 이미 산 것이 섞이지 않게 한다. 묶음 안에서는 급한 것, 오래된 것 먼저
-const GROUPS = [['새 부탁', '부탁함'], ['살 것', '확인함'], ['주문한 것', '주문함'], ['오늘 도착한 것', '도착함'], ['그 밖', null]];
+const GROUPS = [['새 부탁', '부탁함', 'rose'], ['살 것', '확인함', 'butter'], ['주문한 것', '주문함', 'leaf'],
+  ['오늘 도착한 것', '도착함', 'leaf'], ['그 밖', null, 'sky']];
 function renderSon() {
   const list = rows().filter(current).sort((a, b) => b.urgent - a.urgent || a.at.localeCompare(b.at));
   const asked = list.filter(r => r.status === '부탁함').map(r => r.id);
@@ -314,8 +336,9 @@ function renderSon() {
     return [[r.name, ...(r.urgent && !bought(r.status) ? ['\u2002', h('span', { className: 'flag' }, '급해요')] : [])],
       button || (STEPS.includes(r.status) ? null : statusText(r))];
   };
-  const groups = GROUPS.map(([title, status]) => [title, status, list.filter(r => status ? r.status === status : !STEPS.includes(r.status))])
-    .filter(([, , g]) => g.length).map(([title, status, g]) => group(title, askTable(byDay(g, sonLine), bought(status) ? 'bought' : '')));
+  const groups = GROUPS.map(([title, status, tint]) => [title, status, tint, list.filter(r => status ? r.status === status : !STEPS.includes(r.status))])
+    .filter(([, , , g]) => g.length)
+    .map(([title, status, tint, g]) => group(title, askTable(byDay(g, sonLine), bought(status) ? 'bought' : ''), `band ${tint}`));
   shell(0, '부탁받은 것', null,
     [notice(), ...groups, list.length || denied() ? null : h('p', { className: 'empty' }, '지금은 없어요')],
     asked.length ? check : null);
@@ -374,7 +397,7 @@ function render(fromSync) {
     shell(0, '무엇이 필요하세요?', null,
       [notice(), soon.length ? group('살 때가 된 것', h('div', { className: 'list' }, soon)) : null,
       h('div', { className: 'list' }, [...CATALOG.map(c => c.name), ETC].map(name => {
-        const b = h('button', { className: 'card cat', onclick: () => go(1, name) },
+        const b = h('button', { className: `card cat ${tintOf(name)}`, onclick: () => go(1, name) },
           h('b', {}, name, name === ETC ? h('small', {}, '직접 적기') : null),
           count(name) ? h('span', { className: 'count' }, `${count(name)}개 담음`) : null);
         b.dataset.k = 'c|' + name;
@@ -406,7 +429,7 @@ function render(fromSync) {
     }
     // 적어 두고 "담기" 없이 "다음"을 눌러도 적은 것이 사라지지 않게 담고 넘어간다
     shell(1, st.cat, cat ? '필요한 걸 모두 눌러 주세요.' : '목록에 없는 건 직접 적어 주세요.', body,
-      n ? h('button', { className: 'cta', onclick: () => { take(); go(2); } }, `다음 (${n}개 담음)`) : null);
+      n ? h('button', { className: 'cta', onclick: () => { take(); go(2); } }, `다음 (${n}개 담음)`) : null, tintOf(st.cat));
   }
 
   // 3. 확인

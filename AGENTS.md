@@ -27,7 +27,7 @@ mom-request/
 
 | 할 일 | 위치 | 참고 |
 |---|---|---|
-| 고를 물건 바꾸기 | `index.html`의 `CATALOG` | 분류 이름이 시트 값이 된다 |
+| 고를 물건 바꾸기 | `index.html`의 `CATALOG` | 분류 이름이 시트 값이 된다. `tint`는 분류의 색 |
 | 아들 화면 묶음 | `index.html`의 `GROUPS`, `renderSon` | 묶음은 상태로 정해진다 |
 | 날짜, 물건, 상태의 표 | `index.html`의 `askTable` | 엄마 첫 화면, 아들 화면, 지난 부탁이 함께 쓴다 |
 | 상태 글자 | `index.html`의 `statusText` | 색 규칙은 `design.md` |
