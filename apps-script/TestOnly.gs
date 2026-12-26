@@ -33,7 +33,7 @@ function testHook_(req) {
           const out = {};
           Object.keys(row).forEach((h) => { out[h] = value(h, row[h]); });
           return out;
-        }));
+        }), read_(sheet));
         return { ok: true };
       case 'edit': {
         const row = find(args.id);

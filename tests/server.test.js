@@ -316,55 +316,79 @@ async function localhost(t) {
   }
 }
 
-async function measure(t) {
-  const errors = {};
-  const times = [];
-  const timed = async (label, body) => {
-    const from = Date.now();
-    try {
-      const res = await api(body);
-      if (!res.ok) errors[res.error] = (errors[res.error] || 0) + 1;
-      return [res, Date.now() - from];
-    } catch (e) {
-      errors[e.message.slice(0, 60)] = (errors[e.message.slice(0, 60)] || 0) + 1;
-      return [null, Date.now() - from];
+const stats = (a) => {
+  a.sort((x, y) => x - y);
+  return `중앙 ${a[a.length >> 1] / 1000}초, 최대 ${a.at(-1) / 1000}초`;
+};
+
+// 한 건씩 순서대로 잰 왕복 시간. 판정은 flow.test.js가 하므로 출력만 한다
+async function latency(t) {
+  const items = Array.from({ length: 5 }, (_, i) => item({ name: '시간' + i }));
+  const kinds = { '추가 1건': (it) => ({ t, add: [it] }), '상태 변경 1건': (it) => ({ t, set: [{ id: it.id, status: '확인함' }] }), '읽기': () => ({ t }) };
+  for (const [label, body] of Object.entries(kinds)) {
+    const times = [];
+    for (const it of items) {
+      const from = Date.now();
+      const res = await ok(body(it));
+      times.push(Date.now() - from);
+      if (label !== '읽기') assert.ok(res.saved.includes(it.id), label + ': saved에 없음');
+    }
+    console.log(`  ${label}: ${stats(times)}`);
+  }
+}
+
+async function timed(errors, body) {
+  const from = Date.now();
+  try {
+    const res = await api(body);
+    if (!res.ok) errors[res.error] = (errors[res.error] || 0) + 1;
+    return [res, Date.now() - from];
+  } catch (e) {
+    errors[e.message.slice(0, 60)] = (errors[e.message.slice(0, 60)] || 0) + 1;
+    return [null, Date.now() - from];
+  }
+}
+
+// 폰 두 대가 3초 간격으로 10분
+async function polling(t) {
+  const errors = {}, times = [];
+  const end = Date.now() + 10 * 60e3;
+  const phone = async () => {
+    let rev;
+    while (Date.now() < end) {
+      const [res, ms] = await timed(errors, { t, rev });
+      if (res && res.ok) rev = res.rev;
+      times.push(ms);
+      await sleep(3000);
     }
   };
-  const stats = (a) => {
-    a.sort((x, y) => x - y);
-    return `중앙 ${a[a.length >> 1] / 1000}초, 최대 ${a.at(-1) / 1000}초`;
-  };
+  await Promise.all([phone(), phone()]);
+  console.log(`  두 대 3초 간격 10분: ${times.length}회, ${stats(times)}, 오류 ${JSON.stringify(errors)}`);
+}
 
-  const end = Date.now() + 10 * 60e3;
-  let rev;
-  while (Date.now() < end) {
-    const [res, ms] = await timed('poll', { t, rev });
-    if (res && res.ok) rev = res.rev;
-    times.push(ms);
-    await sleep(5000);
-  }
-  console.log(`  5초 간격 10분: ${times.length}회, ${stats(times)}, 오류 ${JSON.stringify(errors)}`);
-
+async function big(t) {
+  const errors = {};
   // 본문 한도(20,000자) 때문에 나눠 넣는다
   for (let i = 0; i < 10; i++) await call('append', t, { rows: Array.from({ length: 50 }, (_, j) => line({ '물건': `물건${i}-${j}` })) });
   assert.strictEqual((await sheet(t)).values.length, 500);
+  let rev;
   const kinds = { '읽기(줄 전체)': () => ({ t }), '읽기(same)': () => ({ t, rev }), '쓰기 1건': () => ({ t, add: [item()] }) };
   for (const [label, body] of Object.entries(kinds)) {
-    const a = [];
+    const times = [];
     for (let i = 0; i < 5; i++) {
-      const [res, ms] = await timed(label, body());
+      const [res, ms] = await timed(errors, body());
       if (res && res.ok) rev = res.rev;
-      a.push(ms);
+      times.push(ms);
     }
-    console.log(`  500줄 ${label}: ${stats(a)}`);
+    console.log(`  500줄 ${label}: ${stats(times)}`);
   }
-  console.log('  누적 오류:', JSON.stringify(errors));
+  console.log('  500줄 측정 오류:', JSON.stringify(errors));
 }
 
 (async () => {
   await version();
   console.log('통과: 배포 버전 ' + VERSION);
-  if (process.argv[2] === 'measure') return withTab(measure);
+  if (process.argv[2] === 'measure') return Promise.all([withTab(polling), withTab(big)]);
 
   let failures = 0;
   const run = async (name, fn) => {
@@ -378,8 +402,9 @@ async function measure(t) {
       if (retries.last) console.log('  마지막 통신 오류: ' + retries.last);
     }
   };
-  // 잠금을 함께 쓰므로 동시 40건은 혼자 돈다
+  // 잠금을 함께 쓰므로 동시 40건과 시간 재기는 혼자 돈다
   await run('동시 40건', concurrent);
+  await run('왕복 시간', latency);
   await Promise.all([
     run('키 없으면 거절', denied), run('입력 검증', validation), run('상태 변경 표', setTable), run('수식 차단', formulas),
     run('손댄 줄', touched), run('열 이동과 줄 뒤집기', moved), run('rev', revision), run('localhost 출처', localhost),

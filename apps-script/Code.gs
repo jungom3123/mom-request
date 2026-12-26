@@ -2,7 +2,7 @@
  * 엄마의 부탁 웹 앱. 실제 스크립트에 들어가는 파일은 이것 하나다.
  * @OnlyCurrentDoc
  */
-const VERSION = 1;
+const VERSION = 2;
 const TAB = '부탁';
 const HEADS = ['ID', '부탁일시', '분류', '물건', '급해요', '제안', '상태', '도착일'];
 const STEPS = ['부탁함', '확인함', '주문함', '도착함'];
@@ -46,7 +46,6 @@ function handle_(e) {
   const add = req.add || [], set = req.set || [];
   if (!Array.isArray(add) || !Array.isArray(set) || add.length > 50 || set.length > 50) return bad;
 
-  const sheet = ensure_(tab);
   const dropped = [];
   const valid = (list, check) => list.map((item) => {
     const ok = check(item);
@@ -58,13 +57,17 @@ function handle_(e) {
   const sets = valid(set, checkSet_);
 
   let saved = [];
+  let page;
   if (adds.length || sets.length) {
-    const done = write_(sheet, adds, sets);
+    const done = write_(tab, adds, sets);
     saved = done.saved;
     dropped.push.apply(dropped, done.dropped);
+    page = done.page; // 확인하려고 다시 읽은 것을 응답에 그대로 쓴다
+  } else {
+    page = open_(tab) || locked_(() => make_(tab));
   }
 
-  const rows = load_(sheet);
+  const rows = load_(page.sheet, page.t);
   const rev = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(rows), Utilities.Charset.UTF_8)
     .map((b) => ('0' + (b & 255).toString(16)).slice(-2)).join('');
   const res = { ok: true, v: VERSION, saved: saved, dropped: Array.from(new Set(dropped)), rev: rev };
@@ -117,13 +120,18 @@ function head_(sheet) {
   return n ? sheet.getRange(1, 1, 1, n).getDisplayValues()[0] : [];
 }
 
-function ensure_(name) {
+// 탭과 내용을 읽는다. 탭이나 머리글이 없으면 null
+function open_(name) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  if (sheet) {
-    const head = head_(sheet);
-    if (HEADS.every((h) => head.indexOf(h) >= 0)) return sheet;
-  }
-  return locked_(() => create_(name));
+  if (!sheet) return null;
+  const t = read_(sheet);
+  return HEADS.every((h) => t.col[h] >= 0) ? { sheet: sheet, t: t } : null;
+}
+
+// 잠금 안에서만 부른다
+function make_(name) {
+  const sheet = create_(name);
+  return { sheet: sheet, t: read_(sheet) };
 }
 
 // 잠금 안에서만 부른다
@@ -170,43 +178,46 @@ function read_(sheet) {
       at: v[col['부탁일시']], arrived: v[col['도착일']], urgent: yes_(v[col['급해요']]), sug: yes_(v[col['제안']]),
     };
   });
-  return { col: col, width: shown[0].length, rows: rows };
+  return { col: col, head: shown[0], rows: rows };
 }
 
 function put_(sheet, row, col, value) {
   sheet.getRange(row, col + 1).setValue(cell_(value));
 }
 
-// 머리글 위치대로 줄을 만들어 한 번에 쓴다. records는 {머리글: 값}
-function append_(sheet, records) {
+// 머리글 위치대로 줄을 만들어 한 번에 쓴다. t는 방금 읽은 내용, records는 {머리글: 값}
+// 호출 수를 줄이려고 서식은 열을 만들 때 건 것을 그대로 쓴다
+function append_(sheet, records, t) {
   if (!records.length) return;
-  const head = head_(sheet);
-  const start = sheet.getLastRow() + 1, n = records.length;
-  const short = start + n - 1 - sheet.getMaxRows();
-  if (short > 0) sheet.insertRowsAfter(sheet.getMaxRows(), short);
-  head.forEach((h, c) => {
-    const range = sheet.getRange(start, c + 1, n);
-    if (h === 'ID' || h === '분류' || h === '물건' || h === '상태') range.setNumberFormat('@');
-    // 열 전체에 걸면 빈 줄에도 FALSE가 생기므로 쓰는 줄에만 건다
-    if (h === '급해요' || h === '제안') range.insertCheckboxes();
-  });
+  const head = t.head, start = t.rows.length + 2, n = records.length;
+  const max = sheet.getMaxRows(), short = start + n - 1 - max;
+  if (short > 0) {
+    sheet.insertRowsAfter(max, short);
+    ['ID', '분류', '물건', '상태'].forEach((h) => sheet.getRange(max + 1, t.col[h] + 1, short).setNumberFormat('@'));
+  }
+  // 열 전체에 걸면 빈 줄에도 FALSE가 생기므로 쓰는 줄에만 건다. 두 열이 붙어 있으면 한 번에
+  const a = Math.min(t.col['급해요'], t.col['제안']), b = Math.max(t.col['급해요'], t.col['제안']);
+  if (b - a === 1) sheet.getRange(start, a + 1, n, 2).insertCheckboxes();
+  else [a, b].forEach((c) => sheet.getRange(start, c + 1, n).insertCheckboxes());
   sheet.getRange(start, 1, n, head.length)
     .setValues(records.map((r) => head.map((h) => (h in r ? cell_(r[h]) : ''))));
 }
 
-function write_(sheet, adds, sets) {
+function write_(name, adds, sets) {
   return locked_(() => {
+    const page = open_(name) || make_(name);
+    const sheet = page.sheet;
+    let t = page.t;
     const dropped = [];
     let saved = [];
     // 다시 읽어 확인되지 않으면 한 번 더. add는 ID로 거르고 set은 앞으로만 가므로 반복해도 안전하다
     for (let round = 0; round < 2; round++) {
-      let t = read_(sheet);
       const ids = new Set(t.rows.map((r) => r.id));
       const fresh = adds.filter((a) => !ids.has(a.id) && ids.add(a.id));
-      let next = sheet.getLastRow() + 1;
+      let next = t.rows.length + 2;
       append_(sheet, fresh.map((a) => ({
         ID: a.id, '부탁일시': a.at, '분류': a.cat, '물건': a.name, '급해요': a.urgent, '제안': a.sug, '상태': STEPS[0],
-      })));
+      })), t);
       fresh.forEach((a) => t.rows.push({ n: next++, id: a.id, name: a.name, status: STEPS[0], arrived: '' }));
 
       const want = new Map();
@@ -235,7 +246,7 @@ function write_(sheet, adds, sets) {
       saved = Array.from(new Set(added.map((a) => a.id).concat(changed)));
       if (added.length === adds.length && changed.length === want.size) break;
     }
-    return { saved: saved, dropped: dropped };
+    return { saved: saved, dropped: dropped, page: { sheet: sheet, t: t } };
   });
 }
 
@@ -257,8 +268,7 @@ function repairs_(rows, now) {
 }
 
 // 응답에 실을 줄. 고칠 것이 있으면 잠금을 잡고 다시 읽어 고친다
-function load_(sheet) {
-  let t = read_(sheet);
+function load_(sheet, t) {
   if (repairs_(t.rows, new Date()).length) {
     t = locked_(() => {
       const fresh = read_(sheet);
