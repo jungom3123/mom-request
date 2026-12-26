@@ -73,9 +73,13 @@
   }
   .row b { flex: 1; font-size: 20px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
   .row small { display: block; color: var(--mute); font-size: 16px; font-weight: 400; }
-  .urgent { padding: var(--s1) var(--s2); min-height: 52px; border-radius: 999px; border: 1px solid var(--mute); font-weight: 600; white-space: nowrap; }
+  .urgent, .step { padding: var(--s1) var(--s2); min-height: 52px; border-radius: 999px; border: 1px solid var(--mute); font-weight: 600; white-space: nowrap; }
   .urgent[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
   .del { width: 52px; height: 52px; border-radius: 50%; color: var(--mute); font-size: 20px; }
+  h1 + .body { margin-top: var(--s3); }
+  h2 { font-size: 20px; font-weight: 600; margin-bottom: var(--s1); }
+  .body > * + h2, .body > .grid + .grid { margin-top: var(--s3); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
   .empty { color: var(--mute); text-align: center; padding: var(--s3) var(--s2); }
 
   footer { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); }
@@ -114,6 +118,8 @@
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="suggest.js"></script>
+<script src="sync.js"></script>
 <script>
 // ───── 여기만 고치면 목록이 바뀝니다 ─────
 const CATALOG = [
@@ -132,6 +138,15 @@ const md = d => { d = new Date(d); return `${d.getMonth() + 1}/${d.getDate()}`; 
 const find = (cat, name) => cart.findIndex(c => c.cat === cat && c.name === name);
 const lastAsked = (cat, name) => log.find(e => e.items.some(i => i.cat === cat && i.name === name))?.at;
 const count = cat => cart.filter(c => c.cat === cat).length;
+
+// ───── 연결됐을 때 (초대 링크) ─────
+const STEPS = ['부탁함', '확인함', '주문함', '도착함'];
+const NEXT = { 확인함: ['주문함', '주문했어요'], 주문함: ['도착함', '도착했어요'] };
+const son = Sync.linked && Sync.role === 'son';
+const rows = () => Sync.rows();
+// 도착한 줄은 도착한 그날(폰의 현지 날짜)까지만 첫 화면에 남긴다
+const current = r => r.status !== '도착함' || new Date(r.arrived).toDateString() === new Date().toDateString();
+const arrivedLast = (a, b) => (a.status === '도착함') - (b.status === '도착함');
 
 function h(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -175,8 +190,11 @@ async function send() {
       alert('메시지를 복사했어요. 카카오톡에 붙여넣어 주세요.');
     }
   } catch { return; } // 공유 창을 그냥 닫으면 기록하지 않고 담은 것도 그대로 둠
-  log.unshift({ at: new Date().toISOString(), items: cart.map(({ cat, name }) => ({ cat, name })) });
-  cart = []; save(); go(0);
+  const items = cart;
+  cart = [];
+  if (Sync.linked) Sync.add(items.map(c => ({ ...c, sug: false })));
+  else log.unshift({ at: new Date().toISOString(), items: items.map(({ cat, name }) => ({ cat, name })) });
+  save(); go(0);
   toast('부탁을 보냈어요 👍');
 }
 
@@ -189,7 +207,7 @@ function shell(i, title, sub, body, buttons) {
       i > 0 ? h('button', { className: 'back', ariaLabel: '뒤로', onclick: () => history.back() }, '←')
         : h('button', { className: 'pill', onclick: openLog }, '🕘 지난 부탁'),
       h('div', { className: 'dots', ariaHidden: 'true' }, [0, 1, 2].map(n => h('i', { className: n === i ? 'on' : '' })))),
-    h('h1', {}, title), h('p', { className: 'sub' }, sub),
+    h('h1', {}, title), sub ? h('p', { className: 'sub' }, sub) : null,
     h('div', { className: 'body' }, body),
     h('footer', {}, buttons));
 }
@@ -202,6 +220,38 @@ function itemCard(cat, name) {
     last ? h('span', { className: 'chip done' }, `✓ ${md(last)} 부탁함`) : null);
   b.dataset.k = cat + '|' + name;
   return b;
+}
+
+const statusChip = r => r.status === '도착함' ? h('span', { className: 'chip done' }, '✓ 도착함')
+  : h('span', { className: 'chip' }, r.status);
+
+function askRow(r, info, button) {
+  return h('div', { className: 'row' },
+    h('b', {}, r.name, h('small', {}, info),
+      h('div', { className: 'chips' }, statusChip(r), son && r.urgent ? h('span', { className: 'chip' }, '급해요') : null)),
+    button);
+}
+
+// 아들 첫 화면: 급한 것 먼저, 그다음 오래된 것 먼저, 오늘 도착한 것은 맨 아래
+function renderSon() {
+  const list = rows().filter(current)
+    .sort((a, b) => arrivedLast(a, b) || b.urgent - a.urgent || a.at.localeCompare(b.at));
+  const asked = list.filter(r => r.status === '부탁함').map(r => r.id);
+  const check = h('button', { className: 'cta', disabled: !asked.length, onclick: () => Sync.set(asked, '확인함') },
+    asked.length ? `새 부탁 ${asked.length}개 확인` : '새 부탁이 없어요');
+  check.dataset.k = 'check';
+  shell(0, '부탁받은 것', null,
+    list.length ? list.map(r => {
+      let button = null;
+      if (NEXT[r.status]) {
+        const [status, label] = NEXT[r.status];
+        // detail > 1: 두 번 누르기가 같은 자리에 새로 생긴 다음 단계 버튼까지 누르지 않게
+        button = h('button', { className: 'step', onclick: e => e.detail > 1 || Sync.set([r.id], status) }, label);
+        button.dataset.k = 's|' + r.id;
+      }
+      return askRow(r, `${r.cat} · ${md(r.at)}`, button);
+    }) : h('p', { className: 'empty' }, '지금은 부탁받은 게 없어요 🙂'),
+    check);
 }
 
 function openLog() { renderLog(); document.getElementById('log').showModal(); }
@@ -220,22 +270,34 @@ function renderLog() {
        h('footer', {}, h('button', { className: 'cta', onclick: () => document.getElementById('log').close() }, '필요한 것 고르러 가기'))]].flat());
 }
 
-function render() {
+// fromSync: 상대의 변경으로 다시 그리는 것. 스크롤과 치던 글자를 그대로 둔다
+function render(fromSync) {
   const focusKey = document.activeElement?.dataset?.k;
+  const tops = screens.map(s => s.querySelector('.body')?.scrollTop);
+  const typed = screens[1].querySelector('input')?.value;
+  const typing = fromSync && document.activeElement?.tagName === 'INPUT';
   document.getElementById('track').style.transform = `translateX(${-st.screen * 100}vw)`;
   screens.forEach((s, i) => s.inert = i !== st.screen);
   const n = cart.length;
 
-  // 1. 대분류
-  shell(0, '무엇이 필요하세요?', '생각났을 때 바로 골라두세요.',
-    h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c =>
-      h('button', { className: 'card cat', onclick: () => go(1, c.name) },
-        h('span', { className: 'ico', ariaHidden: 'true' }, c.icon), c.name,
-        count(c.name) ? h('span', { className: 'chip' }, `${count(c.name)}개 담음`) : null))),
-    h('button', { className: 'cta', disabled: !n, onclick: () => go(2) }, n ? `담은 것 보기 (${n}개)` : '필요한 걸 골라주세요'));
+  // 1. 대분류 (아들은 부탁받은 목록)
+  if (son) renderSon();
+  else {
+    const asked = rows().filter(current).sort((a, b) => arrivedLast(a, b) || b.at.localeCompare(a.at));
+    shell(0, '무엇이 필요하세요?', '생각났을 때 바로 골라두세요.',
+      [h('div', { className: 'grid' }, [...CATALOG, { name: ETC, icon: '✏️' }].map(c => {
+        const b = h('button', { className: 'card cat', onclick: () => go(1, c.name) },
+          h('span', { className: 'ico', ariaHidden: 'true' }, c.icon), c.name,
+          count(c.name) ? h('span', { className: 'chip' }, `${count(c.name)}개 담음`) : null);
+        b.dataset.k = 'c|' + c.name;
+        return b;
+      })),
+      ...(asked.length ? [h('h2', {}, '부탁한 것'), ...asked.map(r => askRow(r, md(r.at)))] : [])],
+      h('button', { className: 'cta', disabled: !n, onclick: () => go(2) }, n ? `담은 것 보기 (${n}개)` : '필요한 걸 골라주세요'));
+  }
 
-  // 2. 소분류
-  if (st.cat) {
+  // 2. 소분류. 입력 중에 상대의 변경이 오면 이 화면은 두어 글자와 키보드를 지킨다
+  if (st.cat && !typing) {
     const cat = CATALOG.find(c => c.name === st.cat);
     let body;
     if (cat) body = h('div', { className: 'grid' }, cat.items.map(name => itemCard(cat.name, name)));
@@ -247,6 +309,7 @@ function render() {
         if (name && find(ETC, name) < 0) { cart.push({ cat: ETC, name, urgent: false }); save(); }
         render(); screens[1].querySelector('input').focus();
       };
+      if (fromSync) input.value = typed ?? '';
       body = [h('form', { className: 'add', onsubmit: add }, input, h('button', {}, '담기')),
         h('div', { className: 'grid' }, cart.filter(c => c.cat === ETC).map(c => itemCard(ETC, c.name)))];
     }
@@ -267,8 +330,11 @@ function render() {
          h('button', { className: 'cta', onclick: send }, '아들에게 부탁하기')]
       : h('button', { className: 'cta', onclick: () => go(0) }, '필요한 것 고르러 가기'));
 
+  if (fromSync) screens.forEach((s, i) => { const b = s.querySelector('.body'); if (b && tops[i]) b.scrollTop = tops[i]; });
+  if (document.getElementById('log').open) renderLog();
   if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus();
 }
+Sync.onchange = () => render(true);
 render();
 </script>
 </body>

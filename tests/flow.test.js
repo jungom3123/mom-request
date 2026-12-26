@@ -1,0 +1,79 @@
+// 실행: node tests/flow.test.js  (연습용 시트. 동시 쓰기를 하는 테스트와 함께 돌리지 않는다)
+// 조건 1: 부탁 → 확인 → 주문 → 도착이 두 폰에서 이어지고 각각 15초 안에 보인다
+const assert = require('assert');
+const { chromium } = require('playwright');
+const { link, hook, newTab, dropTab, serve, appUrl } = require('./lib');
+
+const { d, k } = link();
+const mask = (text) => String(text).split(d).join('<d>').split(k).join('<k>');
+
+(async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  const tab = await newTab();
+  const errors = [];
+  const open = async (role) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await context.addInitScript(() => { navigator.share = async (data) => { window.shared = data.text; }; });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(role + ' pageerror: ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(role + ' console: ' + m.text()); });
+    await page.goto(appUrl(server.url + '/', { role, tab }));
+    return page;
+  };
+  try {
+    const mom = await open('mom'), son = await open('son');
+    const s = (page, i) => page.locator('.screen').nth(i);
+    const row = (page) => s(page, 0).locator('.row', { hasText: '참기름' });
+    // 누르기 직전부터 상대 화면에 보일 때까지
+    const step = async (what, press, seen) => {
+      const from = Date.now();
+      await press();
+      await seen.waitFor({ timeout: 40000 });
+      const took = Date.now() - from;
+      console.log(`  ${what}: ${(took / 1000).toFixed(1)}초`);
+      assert.ok(took <= 15000, `${what}: 15초를 넘었다 (${took}ms)`);
+    };
+
+    await s(son, 0).getByRole('heading', { name: '부탁받은 것' }).waitFor({ timeout: 5000 });
+    await s(mom, 0).getByText('식재료').click();
+    await s(mom, 1).getByText('참기름').click();
+    await s(mom, 1).getByRole('button', { name: /^다음/ }).click();
+
+    await step('① 부탁 → 아들 화면에 부탁함',
+      () => s(mom, 2).getByText('아들에게 부탁하기').click(),
+      row(son).getByText('부탁함', { exact: true }));
+    // 연결된 뒤의 부탁은 폰의 옛 기록에 쓰지 않는다
+    assert.strictEqual(await mom.evaluate(() => localStorage.log || '[]'), '[]');
+    assert.strictEqual(await mom.evaluate(() => localStorage.cart), '[]');
+
+    await step('② 확인 → 엄마 화면에 확인함',
+      () => s(son, 0).getByRole('button', { name: '새 부탁 1개 확인' }).click(),
+      row(mom).getByText('확인함', { exact: true }));
+    assert.ok(await s(son, 0).getByRole('button', { name: '새 부탁이 없어요' }).isDisabled());
+
+    // 두 번 눌러도 같은 자리에 새로 생긴 "도착했어요"까지 눌리면 안 된다 (되돌리기가 없다)
+    await step('③ 주문 → 엄마 화면에 주문함',
+      () => row(son).getByRole('button', { name: '주문했어요' }).dblclick(),
+      row(mom).getByText('주문함', { exact: true }));
+    await row(son).getByRole('button', { name: '도착했어요' }).waitFor({ timeout: 1000 });
+
+    await step('④ 도착 → 엄마 화면에 ✓ 도착함',
+      () => row(son).getByRole('button', { name: '도착했어요' }).click(),
+      row(mom).getByText('✓ 도착함', { exact: true }));
+    assert.strictEqual(await row(son).locator('button').count(), 0);
+
+    const raw = await hook('raw', tab);
+    assert.strictEqual(raw.display.length, 1);
+    const line = Object.fromEntries(raw.head.map((h, i) => [h, raw.display[0][i]]));
+    assert.strictEqual(line['물건'], '참기름');
+    assert.strictEqual(line['상태'], '도착함');
+    assert.ok(line['도착일'], '도착일이 비었다');
+    assert.deepStrictEqual(errors, []);
+    console.log('OK');
+  } finally {
+    await browser.close();
+    await server.close();
+    await dropTab(tab).catch(() => console.log('탭을 지우지 못함: ' + tab));
+  }
+})().catch((e) => { console.error(mask(e.stack)); process.exit(1); });
