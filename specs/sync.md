@@ -4,7 +4,7 @@
 
 ## 목표
 
-화면 없이 동작하는 동기화 층. 초대 링크를 읽고, 보낼 것을 폰에 먼저 쌓고, 서버가 확인한 것만 빼고, 화면이 보일 때 5초마다 읽는다. 인터넷 없이 앱이 열리게 하는 서비스 워커도 만든다.
+화면 없이 동작하는 동기화 층. 초대 링크를 읽고, 보낼 것을 폰에 먼저 쌓고, 서버가 확인한 것만 빼고, 화면이 보일 때 3초마다 읽는다. 인터넷 없이 앱이 열리게 하는 서비스 워커도 만든다.
 읽을 곳: SPEC §3의 `Sync` 표, §4.3, §4.4, §5.1, §5.2, §6, §11, §13 작업 3, `specs/server.md`의 `lib.js`.
 
 **시작 조건:** `node tests/server.test.js`가 통과하고 `suggest.js`가 있다.
@@ -51,7 +51,7 @@
 - 바로 도는 때: 처음 읽혔을 때, `Sync.add`, `Sync.set`, `document`의 `visibilitychange`(보이게 됨), `window`의 `online`과 `pageshow`.
 - 응답 처리 순서: 보관함에서 빼기 → `rows`가 왔으면 사본 교체(`same`이면 그대로) → 저장 → `onchange`.
 - `Sync.status`: 처음은 `'ok'`(`navigator.onLine`이 거짓이면 `'offline'`). `fetch`가 던지거나 30초에 끊기면 `'offline'`, JSON이 아니거나 `busy`·`bad`면 `'error'`, `denied`면 `'denied'`, 정상이면 `'ok'`.
-- 다음 차례는 `setTimeout` 하나. 성공 5초, 실패 5, 10, 20, 40, 60초.
+- 다음 차례는 `setTimeout` 하나. 성공 3초, 실패 5, 10, 20, 40, 60초.
 
 ### 카카오톡 (§6의 14)
 

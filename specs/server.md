@@ -93,7 +93,7 @@ node 스크립트와 `assert`. 검사마다 `newTab()`으로 자기 탭, 끝에 
 8. `moveColumn`과 `reverse` 뒤에도 `add`, `set`이 맞는 줄에 들어간다.
 9. `rev`가 같으면 `same`, `edit` 뒤에는 `rows`. `sug: true`로 보낸 것이 참으로 온다.
 10. localhost 출처: `serve()` 뒤 Playwright로 `url + '/icon.svg'`를 열고 `page.evaluate`의 `fetch`로 읽기와 쓰기. `close()` 뒤에는 같은 주소의 `fetch`가 실패한다.
-11. `node tests/server.test.js measure`일 때만: 5초 간격 10분 호출의 오류 수, 500줄일 때 왕복 시간.
+11. `node tests/server.test.js measure`일 때만: 폰 두 대가 3초 간격으로 10분 호출할 때의 오류 수, 500줄일 때 왕복 시간.
 
 ## 완료 기준
 
