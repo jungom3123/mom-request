@@ -42,7 +42,8 @@
   .butter { --tint: var(--butter); }
   .lilac { --tint: var(--lilac); }
   .top, .cat, .band { background: var(--tint); }
-  .top { padding: var(--s2) var(--side); }
+  .top { padding: var(--s2) 0; }
+  .top > * { padding-inline: var(--side); } /* 말풍선만 화면 끝까지 닿게, 여백은 안의 것이 갖는다 */
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s1); min-height: var(--tap); }
   .back, .past, .how, .del { min-width: var(--tap); min-height: var(--tap); font-weight: 600; white-space: nowrap; }
@@ -76,7 +77,7 @@
     border-bottom: var(--hair); text-align: left;
   }
   .card:active { background: var(--soft); }
-  .card:focus-visible { outline-offset: -3px; }
+  .card:focus-visible, .hint:focus-visible { outline-offset: -3px; }
   .card b { flex: 1; min-width: 0; font-size: var(--t-item); }
   .cat { padding: var(--s2) var(--side); border-bottom: 0; }
   .cat b { font-size: var(--t-cat); font-weight: 700; }
@@ -125,7 +126,9 @@
   body:has(#help[open]) #track { transition: none; } /* 화면이 넘어가는 중에 재면 자리가 어긋난다 */
   .hole { position: fixed; border-radius: var(--r); box-shadow: 0 0 0 100vmax var(--ink); opacity: .7; }
   .tip { position: fixed; left: 0; right: 0; display: flex; flex-direction: column; margin-block: var(--s2); padding: var(--s2) var(--side); background: var(--butter); }
-  .tip::before { content: ''; position: absolute; left: var(--x); top: 0; width: 20px; height: 20px; background: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+  .tip::before, .hint::before { content: ''; position: absolute; left: var(--x); top: 0; width: 20px; height: 20px; background: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+  /* 첫 화면의 말풍선: "사용법" 바로 아래에서 세모로 가리킨다. 눌러도 사용법이 열린다 */
+  .hint { --x: calc(var(--side) + var(--tap) / 2); position: relative; display: block; width: 100%; margin: var(--s1) 0 var(--s2); padding-block: var(--s2); background: var(--butter); text-align: left; font-weight: 600; }
   .tip.up::before { top: 100%; }
   .tip.alone::before { content: none; }
   .say { position: relative; overflow-y: auto; }
@@ -287,7 +290,8 @@ function shell(i, title, sub, body, buttons, tint = '') {
   screens[i].replaceChildren(
     h('div', { className: `top ${tint}` },
       i > 0 ? [h('header', {}, h('button', { className: 'back', onclick: () => history.back() }, '← 뒤로')), h1]
-        : son ? h('header', {}, h1, past) : [h('header', {}, how, past), h1],
+        : son ? h('header', {}, h1, past)
+        : [h('header', {}, how, past), h('button', { className: 'hint', onclick: openHelp }, '사용법이 궁금하다면 여기를 눌러보세요'), h1],
       sub && h('p', { className: 'sub' }, sub)),
     h('div', { className: 'body' }, body),
     h('footer', {}, buttons));

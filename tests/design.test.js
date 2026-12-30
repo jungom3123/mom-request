@@ -150,7 +150,7 @@ const problems = (page) => page.evaluate(() => {
     const asked = new Date(ago(2));
     assert.strictEqual(await s(mom, 0).locator('tbody', { hasText: '참기름' }).locator('.day').innerText(), `${asked.getMonth() + 1}/${asked.getDate()}`);
     await check(mom, 'mom-home', true);
-    await s(mom, 0).getByRole('button', { name: '사용법' }).click();
+    await s(mom, 0).getByRole('button', { name: '사용법', exact: true }).click();
     const steps = await mom.evaluate(() => GUIDE.length);
     for (let i = 1; i <= steps; i++) {
       await mom.locator('#help small', { hasText: `${i}/${steps}` }).waitFor();
