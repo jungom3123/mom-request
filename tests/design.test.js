@@ -62,7 +62,8 @@ const problems = (page) => page.evaluate(() => {
   const root = document.querySelector('dialog[open]') || document.querySelector('.screen:not([inert])');
   const out = [];
   const name = (e) => e.tagName.toLowerCase() + '.' + e.className + ' ' + (e.textContent || '').slice(0, 20);
-  for (const e of [root, ...root.querySelectorAll('*')]) {
+  const tip = document.querySelector('.tip:not([hidden])'); // 사용법의 글은 화면 밖, 맨 위에 따로 있다
+  for (const e of [root, ...root.querySelectorAll('*'), ...(tip ? [tip, ...tip.querySelectorAll('*')] : [])]) {
     const box = e.getBoundingClientRect();
     if (!box.width) continue;
     if (e.tagName === 'BUTTON' && box.height < 52) out.push('낮은 버튼: ' + name(e));
@@ -73,9 +74,13 @@ const problems = (page) => page.evaluate(() => {
     if (e.tagName !== 'INPUT' && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push('넘침: ' + name(e));
   }
   // 사용법의 글은 화면 안에 있고 누를 곳을 가리지 않는다
-  const [hole, tip] = ['.hole', '.tip'].map((q) => root.querySelector(q)?.getBoundingClientRect());
-  if (tip && (tip.top < -0.5 || tip.bottom > innerHeight + 0.5)) out.push('사용법 글이 화면 밖');
-  if (hole?.width && tip.top < hole.bottom && tip.bottom > hole.top) out.push('사용법 글이 누를 곳을 가림');
+  if (tip) {
+    const band = tip.getBoundingClientRect();
+    if (band.top < -0.5 || band.bottom > innerHeight + 0.5) out.push('사용법 글이 화면 밖');
+    const lit = GUIDE.find((g) => g.on()).lit.map((q) => root.querySelector(q)?.getBoundingClientRect()).filter((r) => r?.height);
+    if (!lit.length) out.push('사용법이 밝게 남긴 곳이 없음');
+    if (lit.some((r) => r.top < band.bottom - 0.5)) out.push('사용법 글이 누를 곳을 가림');
+  }
   // 표의 상태는 모든 줄에서 같은 자리에 온다
   for (const t of root.querySelectorAll('table')) {
     const ends = new Set([...t.querySelectorAll('.chip')].map((e) => Math.round(e.getBoundingClientRect().right)));
@@ -151,15 +156,40 @@ const problems = (page) => page.evaluate(() => {
     assert.strictEqual(await s(mom, 0).locator('tbody', { hasText: '참기름' }).locator('.day').innerText(), `${asked.getMonth() + 1}/${asked.getDate()}`);
     await check(mom, 'mom-home', true);
     await s(mom, 0).getByRole('button', { name: '사용법', exact: true }).click();
-    const steps = await mom.evaluate(() => GUIDE.length);
-    for (let i = 1; i <= steps; i++) {
-      await mom.locator('#help small', { hasText: `${i}/${steps}` }).waitFor();
-      await check(mom, `mom-help-${i}`);
-      await mom.locator('#help .next').click();
-    }
-    // 연습용 물건은 남지도 보내지지도 않는다
-    await mom.waitForFunction(() => !tour, null, { timeout: 2000 });
-    assert.deepStrictEqual(await mom.evaluate(() => [cart, JSON.parse(localStorage.cart || '[]'), window.shared ?? null]), [[], [], null]);
+    // 사용법은 지금 화면의 안내만 보여 주고, 엄마가 직접 넘어가면 그 화면의 안내로 바뀐다
+    const said = [];
+    const guide = async (what) => {
+      const title = await mom.locator('.tip h2').innerText({ timeout: 2000 });
+      assert.ok(title && !said.includes(title), '화면이 바뀌었는데 안내가 그대로: ' + what);
+      said.push(title);
+      await check(mom, what);
+    };
+    await guide('mom-help-1');
+    await s(mom, 0).locator('.card.cat', { hasText: '건강' }).click();
+    await guide('mom-help-2');
+    await s(mom, 1).getByText('홍삼', { exact: true }).click();
+    await guide('mom-help-3');
+    await mom.goBack();
+    await guide('mom-help-4');
+    await s(mom, 0).locator('.card.cat', { hasText: '기타' }).click();
+    await guide('mom-help-5');
+    await s(mom, 1).getByRole('button', { name: /^다음/ }).click();
+    await guide('mom-help-6');
+    // 안내를 따라 고른 물건은 실제로 담기고, 안내를 그만 봐도 남는다
+    const kept = () => mom.evaluate(() => [cart.map((c) => c.name), JSON.parse(localStorage.cart).map((c) => c.name), st.screen]);
+    assert.deepStrictEqual(await kept(), [['홍삼'], ['홍삼'], 2]);
+    await mom.locator('.tip button').click();
+    await mom.locator('.tip').waitFor({ state: 'hidden', timeout: 2000 });
+    assert.deepStrictEqual(await kept(), [['홍삼'], ['홍삼'], 2]);
+    // 부탁을 보내면 안내가 끝난다
+    await s(mom, 2).getByRole('button', { name: '홍삼 빼기' }).click();
+    await s(mom, 2).getByRole('button', { name: '고르러 가기' }).click();
+    await s(mom, 0).getByRole('button', { name: '사용법', exact: true }).click();
+    await mom.locator('.tip').waitFor({ timeout: 2000 });
+    await mom.evaluate(() => { cart = [{ cat: '건강', name: '파스', urgent: false }]; const add = Sync.add; Sync.add = () => { Sync.add = add; }; return send(); });
+    await mom.locator('.tip').waitFor({ state: 'hidden', timeout: 2000 });
+    assert.strictEqual(await mom.evaluate(() => window.shared.includes('파스') && cart.length), 0);
+    await mom.evaluate(() => { delete window.shared; });
 
     // 누르면 담기고 다시 누르면 빠진다
     await card(OLD.name).click();
